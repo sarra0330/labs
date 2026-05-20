@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>BMA — Body Mind Algorithm</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+/* ── Variables ── */
+:root {
+  --bg:           #000000;
+  --panel-bg:     #080808;
+  --panel-border: #1c1c1c;
+  --gold:         #D4AF37;
+  --gold-bright:  #FFD700;
+  --gold-dim:     rgba(212,175,55,0.15);
+  --text-primary: #e8e8e8;
+  --text-muted:   #666;
+  --text-dim:     #333;
+  --t0: #1a237e; --t1: #00897b; --t2: #c6cc13; --t3: #ef6c00; --t4: #b71c1c;
+  --header-h: 52px;
+  --safe-top:    env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left:   env(safe-area-inset-left, 0px);
+  --safe-right:  env(safe-area-inset-right, 0px);
+}
+
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { width:100%; height:100%; background:var(--bg); color:var(--text-primary); font-family:'Share Tech Mono',monospace; overflow:hidden; -webkit-font-smoothing:antialiased; }
+
+/* ── Header ── */
+#header {
+  position:fixed; top:0; left:0; right:0; z-index:190;
+  height:calc(var(--header-h) + var(--safe-top));
+  padding-top:var(--safe-top);
+  display:flex; align-items:center; justify-content:space-between;
+  padding-left:calc(16px + var(--safe-left));
+  padding-right:calc(16px + var(--safe-right));
+  background:rgba(0,0,0,0.92); border-bottom:1px solid var(--panel-border);
+  backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+}
+.logo { font-family:'Orbitron',sans-serif; font-size:clamp(0.9rem,2.5vw,1.15rem); font-weight:900; color:var(--gold); letter-spacing:4px; line-height:1; }
+.logo-sub { font-size:clamp(0.42rem,1.1vw,0.55rem); color:var(--text-muted); letter-spacing:2px; margin-top:3px; display:block; }
+@media (max-width:480px) { .logo-sub { display:none; } }
+
+/* ── Onboarding ── */
+#onboardingOverlay {
+  position:fixed; inset:0; z-index:200;
+  background:rgba(0,0,0,0.97);
+  display:flex; align-items:center; justify-content:center; padding:20px;
+}
+#onboardingOverlay.hidden { display:none; }
+.ob-inner { display:flex; flex-direction:column; align-items:center; text-align:center; width:100%; max-width:400px; }
+.ob-logo { font-family:'Orbitron',sans-serif; font-size:2rem; font-weight:900; color:var(--gold); letter-spacing:6px; margin-bottom:6px; }
+.ob-tagline { font-size:0.6rem; color:var(--text-muted); letter-spacing:2px; margin-bottom:40px; }
+.ob-step { display:none; flex-direction:column; align-items:center; width:100%; }
+.ob-step.show { display:flex; }
+.ob-progress { font-size:0.65rem; color:var(--text-muted); letter-spacing:3px; margin-bottom:24px; }
+.ob-icon { font-size:4rem; margin-bottom:20px; }
+.ob-title { font-family:'Orbitron',sans-serif; font-size:1.1rem; color:var(--gold); letter-spacing:2px; margin-bottom:12px; }
+.ob-body { font-size:0.85rem; color:#aaa; line-height:1.7; max-width:300px; }
+.ob-body strong { color:var(--gold-bright); }
+.ob-btn { margin-top:32px; padding:14px 52px; background:transparent; border:2px solid var(--gold); color:var(--gold); font-family:'Share Tech Mono',monospace; font-size:1rem; font-weight:bold; cursor:pointer; border-radius:8px; letter-spacing:2px; transition:background 0.2s,color 0.2s; }
+.ob-btn:hover { background:rgba(212,175,55,0.12); }
+.ob-btn.primary { background:var(--gold); color:#000; font-family:'Orbitron',sans-serif; }
+.ob-btn.primary:hover { background:var(--gold-bright); }
+@media (max-width:480px) { .ob-logo{font-size:1.6rem;} .ob-icon{font-size:3.2rem;} .ob-btn{padding:14px 36px;} }
+
+/* ── Camera Area ── */
+#cameraWrap {
+  position:fixed;
+  top:calc(var(--header-h) + var(--safe-top));
+  left:0; right:0; bottom:0;
+  background:#000;
+}
+#videoEl { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
+/* canvas 不加任何 CSS transform；鏡射由 JS (1-lm.x)*W 處理 */
+#overlayCanvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.guide-v { position:absolute; left:50%; top:0; width:1px; height:100%; background:rgba(212,175,55,0.15); pointer-events:none; }
+.guide-h { position:absolute; top:38%; left:0; width:100%; height:1px; background:rgba(212,175,55,0.08); pointer-events:none; }
+#flashEl { position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; z-index:20; }
+#flashEl.flash { animation:flashAnim 0.45s ease-out forwards; }
+@keyframes flashAnim { 0%{opacity:0.9} 100%{opacity:0} }
+#countdownEl { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); font-family:'Orbitron',sans-serif; font-size:clamp(5rem,18vw,9rem); font-weight:900; color:var(--gold); text-shadow:0 0 50px rgba(212,175,55,0.7); opacity:0; pointer-events:none; z-index:15; transition:opacity 0.2s; }
+#statusBar { position:absolute; bottom:0; left:0; right:0; background:rgba(0,0,0,0.88); backdrop-filter:blur(8px); padding:14px 18px; font-size:clamp(1rem,3vw,1.25rem); font-weight:900; color:#FFD700; letter-spacing:1.5px; text-align:center; border-top:1px solid #1a1a1a; z-index:10; text-shadow:0 2px 6px rgba(0,0,0,0.9); }
+
+/* 手機底部 */
+#bottomBar { display:none; position:absolute; bottom:0; left:0; right:0; z-index:30; background:rgba(0,0,0,0.95); border-top:1px solid var(--panel-border); padding:10px 16px calc(10px + var(--safe-bottom)); gap:10px; align-items:center; }
+@media (max-width:767px) { #bottomBar { display:flex; } #statusBar { bottom:68px; } }
+
+.btn-scan { flex:1; min-height:44px; padding:0 16px; background:transparent; border:1px solid var(--gold); color:var(--gold); font-family:'Orbitron',sans-serif; font-size:0.68rem; letter-spacing:2px; cursor:pointer; border-radius:4px; transition:background 0.2s,color 0.2s,opacity 0.2s; }
+.btn-scan:hover:not(:disabled) { background:var(--gold); color:#000; }
+.btn-scan:disabled { opacity:0.3; cursor:not-allowed; }
+.btn-scan.scanning { border-color:var(--t3); color:var(--t3); animation:pulse 1s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.45} }
+
+/* 桌機/平板浮層 */
+#desktopOverlay { display:none; position:absolute; top:16px; right:16px; z-index:30; flex-direction:column; gap:10px; width:190px; }
+@media (min-width:768px) { #desktopOverlay { display:flex; } }
+.btn-scan-lg { width:100%; min-height:44px; padding:0 16px; background:transparent; border:1px solid var(--gold); color:var(--gold); font-family:'Orbitron',sans-serif; font-size:0.65rem; letter-spacing:2px; cursor:pointer; border-radius:4px; transition:background 0.2s,color 0.2s,opacity 0.2s; }
+.btn-scan-lg:hover:not(:disabled) { background:var(--gold); color:#000; }
+.btn-scan-lg:disabled { opacity:0.3; cursor:not-allowed; }
+.btn-scan-lg.scanning { border-color:var(--t3); color:var(--t3); animation:pulse 1s infinite; }
+
+/* ── 桌機大螢幕一屏模式（≥1024px）── */
+@media (min-width:1024px) {
+  /* 鎖死整頁高度，禁止滾動 */
+  html, body { overflow:hidden !important; height:100vh !important; }
+
+  /* Header 縮薄 */
+  #header { height:calc(44px + var(--safe-top)); }
+  :root { --header-h: 44px; }
+
+  /* 相機容器：佔滿頁面剩餘空間 */
+  #cameraWrap {
+    top:calc(44px + var(--safe-top));
+    bottom:0; left:0; right:0;
+  }
+
+  /* 桌機浮層：左側 Panel 改為絕對定位，寬度加大 */
+  #desktopOverlay {
+    top:16px; right:16px;
+    width:220px; gap:8px;
+  }
+
+  /* 狀態列稍微縮小 */
+  #statusBar { padding:8px 18px; font-size:0.7rem; }
+
+  /* 倒數字體適度縮小避免遮臉太多 */
+  #countdownEl { font-size:clamp(4rem,12vw,7rem); }
+
+  /* 結果頁：桌機下改為兩欄佈局，不再全頁滾動 */
+  #resultOverlay {
+    padding:calc(44px + var(--safe-top) + 12px) 20px 12px;
+    overflow-y:auto;
+  }
+  .result-wrap {
+    max-width:900px;
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    grid-template-rows:auto;
+    gap:12px;
+    align-items:start;
+  }
+  /* 標題橫跨兩欄 */
+  .result-wrap > div:first-child  { grid-column:1 / -1; }
+  /* 截圖橫跨兩欄 */
+  .result-wrap > div:nth-child(2) { grid-column:1 / -1; }
+  /* 熱力圖左欄 */
+  .result-wrap > div:nth-child(3) { grid-column:1; }
+  /* 指標卡右欄 */
+  .result-wrap > div:nth-child(4) { grid-column:2; }
+  /* 油膏建議左欄 */
+  .result-wrap > div:nth-child(5) { grid-column:1; }
+  /* AI 標籤右欄 */
+  .result-wrap > div:nth-child(6) { grid-column:2; }
+  /* BMA 文案橫跨 */
+  .result-wrap > div:nth-child(7) { grid-column:1 / -1; }
+  /* 重新掃描橫跨 */
+  .result-wrap > .restart-btn     { grid-column:1 / -1; }
+
+  /* 指標卡在桌機縮緊 */
+  .metrics-grid { gap:8px; }
+  .metric-card { padding:10px 12px; }
+  .mc-val { font-size:1.35rem; }
+
+  /* 建議卡稍微縮緊（保留 font-weight:600 與 line-height:1.65）*/
+  .suggestion-item { padding:9px 12px; }
+  .si-note { font-size:0.95rem; font-weight:600; line-height:1.65; color:#ffffff; }
+}
+
+#calibOverlay {
+  position:absolute; inset:0; z-index:8; pointer-events:none;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:12px; opacity:0; transition:opacity 0.4s;
+}
+#calibOverlay.show { opacity:1; }
+.calib-ring {
+  width:120px; height:120px; border-radius:50%;
+  border:2px solid rgba(212,175,55,0.2);
+  border-top-color:var(--gold);
+  animation:spinRing 1.2s linear infinite;
+}
+@keyframes spinRing { to { transform:rotate(360deg); } }
+.calib-text {
+  font-family:'Orbitron',sans-serif; font-size:0.6rem;
+  letter-spacing:3px; color:var(--gold); text-align:center;
+}
+#audioUnlockBanner { position:absolute; bottom:80px; right:12px; z-index:40; background:rgba(0,0,0,0.8); border:1px solid rgba(212,175,55,0.5); border-radius:4px; padding:8px 14px; display:flex; align-items:center; gap:8px; cursor:pointer; backdrop-filter:blur(8px); }
+@media (max-width:767px) { #audioUnlockBanner { bottom:120px; } }
+
+/* ══════════════════════════════════════════
+   結果頁
+   ══════════════════════════════════════════ */
+#resultOverlay {
+  display:none; position:fixed; inset:0; z-index:300;
+  background:rgba(0,0,0,0.97);
+  overflow-y:auto; overflow-x:hidden;
+  padding:calc(var(--header-h) + var(--safe-top) + 16px) 16px calc(24px + var(--safe-bottom));
+  -webkit-overflow-scrolling:touch;
+}
+#resultOverlay.show { display:block; }
+#resultOverlay::-webkit-scrollbar { width:3px; }
+#resultOverlay::-webkit-scrollbar-thumb { background:#222; }
+
+.result-wrap { max-width:680px; margin:0 auto; display:flex; flex-direction:column; gap:16px; }
+
+/* 區塊共用標題 */
+.section-title { font-family:'Orbitron',sans-serif; font-size:0.58rem; letter-spacing:3px; color:var(--gold); border-bottom:1px solid var(--panel-border); padding-bottom:6px; margin-bottom:12px; }
+
+/* ① 頂部標題 */
+.res-header { text-align:center; padding:4px 0 8px; }
+.res-scan-done { font-family:'Orbitron',sans-serif; font-size:0.6rem; letter-spacing:4px; color:var(--text-muted); margin-bottom:10px; }
+.res-body-type { font-family:'Orbitron',sans-serif; font-size:clamp(1.1rem,3.5vw,1.5rem); color:var(--gold-bright); letter-spacing:2px; line-height:1.4; }
+.res-tension-index { font-size:0.72rem; color:var(--text-muted); margin-top:8px; letter-spacing:1px; }
+
+/* ② 截圖對比 */
+.snap-grid { display:flex; flex-direction:column; gap:12px; }
+@media (min-width:600px) { .snap-grid { flex-direction:row; } }
+.snap-item { flex:1; min-width:0; }
+.snap-label-row { display:flex; align-items:center; gap:8px; margin-bottom:7px; }
+.snap-badge { font-family:'Orbitron',sans-serif; font-size:0.55rem; letter-spacing:1.5px; padding:3px 9px; border-radius:3px; }
+.snap-badge.relax { background:rgba(0,137,123,0.18); color:#80cbc4; border:1px solid rgba(0,137,123,0.4); }
+.snap-badge.bite  { background:rgba(183,28,28,0.18); color:#ef9a9a; border:1px solid rgba(183,28,28,0.4); }
+.snap-caption { font-size:0.58rem; color:var(--text-muted); }
+.snap-img-box { width:100%; aspect-ratio:4/3; background:#0a0a0a; border:1px solid #222; border-radius:6px; overflow:hidden; display:flex; align-items:center; justify-content:center; color:var(--text-dim); font-size:0.65rem; }
+.snap-img-box img { width:100%; height:100%; object-fit:cover; display:block; }
+.snap-img-box.relax { border-color:rgba(0,137,123,0.35); }
+.snap-img-box.bite  { border-color:rgba(183,28,28,0.4); }
+.snap-note { font-size:0.58rem; color:var(--text-muted); margin-top:5px; line-height:1.5; }
+
+/* ③ 熱力圖 */
+#resultHeatmapCanvas { display:block; width:100%; height:auto; border:1px solid rgba(212,175,55,0.2); border-radius:8px; background:#0a0a0a; }
+
+/* ④ 指標卡 2×2 */
+.metrics-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.metric-card { background:#0a0a0a; border:1px solid #1a1a1a; border-radius:6px; padding:12px 14px; }
+.mc-en { font-size:0.5rem; color:#444; letter-spacing:2px; text-transform:uppercase; }
+.mc-cn { font-size:0.68rem; color:var(--gold); margin:3px 0 8px; }
+.mc-bar-wrap { height:4px; background:#111; border-radius:2px; overflow:hidden; margin-bottom:6px; }
+.mc-bar { height:100%; width:0%; border-radius:2px; transition:width 0.7s,background 0.7s; }
+.mc-val { font-size:1.6rem; font-weight:bold; color:#fff; line-height:1; }
+.mc-val span { font-size:0.6rem; color:var(--text-muted); margin-left:2px; }
+
+/* ⑤ 油膏建議 */
+.suggestion-list { display:flex; flex-direction:column; gap:8px; }
+.suggestion-item { background:#0a0a0a; border-left:3px solid var(--gold); border-radius:0 6px 6px 0; padding:11px 14px; }
+.si-priority { font-size:0.5rem; color:var(--text-muted); letter-spacing:2px; margin-bottom:4px; }
+.si-name { font-size:1.05rem; color:var(--gold-bright); font-weight:600; margin-bottom:5px; line-height:1.4; }
+.si-area { font-size:0.82rem; color:#e8e8e8; font-weight:600; margin-bottom:6px; line-height:1.65; }
+.si-note { font-size:1.05rem; color:#ffffff; font-weight:600; line-height:1.65; }
+
+/* ⑥ 重新掃描 */
+.restart-btn { display:block; width:100%; min-height:48px; background:transparent; border:2px solid var(--gold); color:var(--gold); font-family:'Share Tech Mono',monospace; font-size:1rem; letter-spacing:2px; cursor:pointer; border-radius:8px; transition:background 0.2s; }
+.restart-btn:hover { background:rgba(212,175,55,0.1); }
+</style>
+</head>
+<body>
+
+<!-- ══ Onboarding ══ -->
+<div id="onboardingOverlay">
+  <div class="ob-inner">
+    <div class="ob-logo">BMA</div>
+    <div class="ob-tagline">BODY MIND FLOW ALGORITHM · 身心流動演算法</div>
+    <div class="ob-step show" id="obStep1">
+      <div class="ob-progress">1 / 4</div>
+      <div class="ob-icon">📷</div>
+      <div class="ob-title">允許相機</div>
+      <div class="ob-body">請點擊「允許」讓系統看到你的臉</div>
+      <button class="ob-btn" onclick="obNext(2)">下一步 →</button>
+    </div>
+    <div class="ob-step" id="obStep2">
+      <div class="ob-progress">2 / 4</div>
+      <div class="ob-icon">🤳</div>
+      <div class="ob-title">保持適當距離</div>
+      <div class="ob-body">手臂伸直的距離，讓整張臉清楚出現在畫面中</div>
+      <button class="ob-btn" onclick="obNext(3)">下一步 →</button>
+    </div>
+    <div class="ob-step" id="obStep3">
+      <div class="ob-progress">3 / 4</div>
+      <div class="ob-icon">⚡</div>
+      <div class="ob-title">按照提示動作</div>
+      <div class="ob-body">聽到指示時 <strong>用力咬合</strong>，掃描完成後將顯示分析報告</div>
+      <button class="ob-btn" onclick="obNext(4)">我明白了 →</button>
+    </div>
+    <div class="ob-step" id="obStep4">
+      <div class="ob-progress">4 / 4</div>
+      <div class="ob-icon" style="font-size:5rem">✅</div>
+      <div class="ob-title">準備好了！</div>
+      <div class="ob-body">系統將先校準個人基準，再啟動倒數掃描</div>
+      <button class="ob-btn primary" id="startBtn">開始掃描</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ Header ══ -->
+<header id="header">
+  <div>
+    <span class="logo">BMA</span>
+    <span class="logo-sub">BODY MIND FLOW ALGORITHM · 身心流動演算法</span>
+  </div>
+</header>
+
+<!-- ══ Camera ══ -->
+<div id="cameraWrap">
+  <video id="videoEl" autoplay playsinline muted></video>
+  <canvas id="overlayCanvas"></canvas>
+  <div class="guide-v"></div>
+  <div class="guide-h"></div>
+  <div id="flashEl"></div>
+  <div id="countdownEl">5</div>
+  <div id="statusBar">▸ 等待相機初始化...</div>
+
+  <!-- 校準期間轉圈動畫 -->
+  <div id="calibOverlay" class="show">
+    <div class="calib-ring"></div>
+    <div class="calib-text">CALIBRATING</div>
+  </div>
+
+  <div id="audioUnlockBanner" onclick="onAudioUnlockClick()">
+    <span style="font-size:1rem">🔔</span>
+    <span style="font-family:'Orbitron',sans-serif;font-size:0.55rem;letter-spacing:1.5px;color:var(--gold)">點此解鎖音效</span>
+  </div>
+
+  <div id="desktopOverlay">
+    <button class="btn-scan-lg" id="btnStartDesktop" onclick="startScan()" disabled>▸ 開始掃描</button>
+    <div style="font-size:0.6rem;color:#FFD700;line-height:1.6;padding:6px 2px;text-shadow:0 1px 4px rgba(0,0,0,0.9);">
+      💡 從 LINE 開啟請先點右上角 ⋯ → 在瀏覽器中開啟
+    </div>
+  </div>
+</div>
+
+<div id="bottomBar">
+  <div style="flex:1;display:flex;flex-direction:column;gap:5px;">
+    <button class="btn-scan" id="btnStartMobile" onclick="startScan()" disabled>▸ 開始掃描</button>
+    <div style="font-size:0.62rem;color:#FFD700;text-align:center;line-height:1.5;font-weight:700;text-shadow:0 1px 4px rgba(0,0,0,0.9);">
+      💡 LINE 開啟請先點右上角 ⋯ → 在瀏覽器中開啟
+    </div>
+  </div>
+</div>
+
+<!-- ══ 結果頁 ══ -->
+<div id="resultOverlay">
+  <div class="result-wrap">
+
+    <!-- ① 標題 -->
+    <div class="res-header">
+      <div class="res-scan-done">── SCAN COMPLETE ──</div>
+      <div class="res-body-type" id="resBodyType">分析中...</div>
+      <div class="res-tension-index" id="resTensionIndex"></div>
+    </div>
+
+    <!-- ② 截圖對比 -->
+    <div>
+      <div class="section-title">▸ 放鬆 vs 咬合 對比</div>
+      <div class="snap-grid">
+        <div class="snap-item">
+          <div class="snap-label-row">
+            <span class="snap-badge relax">放鬆時</span>
+            <span class="snap-caption">CAPTURE A · 基準位</span>
+          </div>
+          <div class="snap-img-box relax" id="snapRelax"><span>尚未捕捉</span></div>
+          <div class="snap-note">自然放鬆狀態 — 校準個人基準值</div>
+        </div>
+        <div class="snap-item">
+          <div class="snap-label-row">
+            <span class="snap-badge bite">咬合時</span>
+            <span class="snap-caption">CAPTURE B · 峰值位</span>
+          </div>
+          <div class="snap-img-box bite" id="snapBite"><span>尚未捕捉</span></div>
+          <div class="snap-note">用力咬合峰值 — 張力最大時刻</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ③ 熱力圖 -->
+    <div>
+      <div class="section-title">▸ 臉部張力熱力圖</div>
+      <canvas id="resultHeatmapCanvas" width="640" height="400"></canvas>
+    </div>
+
+    <!-- ④ 指標 2×2 -->
+    <div>
+      <div class="section-title">▸ 張力指標分析</div>
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="mc-en">MASSETER TENSION</div>
+          <div class="mc-cn">咬肌張力</div>
+          <div class="mc-bar-wrap"><div class="mc-bar" id="resMasseterBar"></div></div>
+          <div class="mc-val" id="resMasseter">--<span>%</span></div>
+        </div>
+        <div class="metric-card">
+          <div class="mc-en">BROW TENSION</div>
+          <div class="mc-cn">眉間緊繃</div>
+          <div class="mc-bar-wrap"><div class="mc-bar" id="resBrowBar"></div></div>
+          <div class="mc-val" id="resBrow">--<span>%</span></div>
+        </div>
+        <div class="metric-card" id="symCard">
+          <div class="mc-en">STRUCTURE COMPENSATE INDEX</div>
+          <div class="mc-cn">結構代償指數</div>
+          <div class="mc-bar-wrap"><div class="mc-bar" id="resSymBar"></div></div>
+          <div class="mc-val" id="resSym">--<span> / 10</span></div>
+          <div id="symAlert" style="display:none;margin-top:6px;font-size:0.72rem;color:#FFD700;font-weight:600;line-height:1.5;">⚠️ 代償失衡，建議啟動流動膏保養</div>
+          <div id="symStatus" style="font-size:0.55rem;letter-spacing:2px;margin-top:4px;color:#666;"></div>
+        </div>
+        <div class="metric-card">
+          <div class="mc-en">BMA TENSION INDEX</div>
+          <div class="mc-cn">BMA 綜合張力指數</div>
+          <div class="mc-bar-wrap"><div class="mc-bar" id="resPRIBar"></div></div>
+          <div class="mc-val" id="resPRI">--<span> / 10</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ⑤ 油膏建議（動態排序） -->
+    <div>
+      <div class="section-title">▸ 油膏建議</div>
+      <div class="suggestion-list" id="suggestionList"></div>
+    </div>
+
+    <!-- ⑥ AI 診斷標籤 -->
+    <div>
+      <div class="section-title">▸ AI 張力診斷</div>
+      <div id="diagTagsResult" style="display:flex;flex-direction:column;gap:6px;"></div>
+    </div>
+
+    <!-- ⑦ BMA 品牌文案 -->
+    <div style="background:#0a0a0a;border:1px solid rgba(212,175,55,0.25);border-radius:8px;padding:16px 18px;">
+      <div class="section-title" style="margin-bottom:10px;">▸ BMA 流動評估</div>
+      <div id="roOintUsage" style="font-size:0.78rem;line-height:1.9;color:#ccc;"></div>
+    </div>
+
+    <!-- ⑧ 重新掃描 -->
+    <button class="restart-btn" onclick="restartScan()">↺ 重新掃描</button>
+
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js"></script>
+<script>
+const Device = { get isMobile() { return window.innerWidth < 768; } };
+
+const STATE = {
+  isReady: false, isScanning: false, speechUnlocked: false,
+  baselineMasseter: null, baselineBrow: null,
+};
+
+const FinalMetrics = { masseter:0, brow:0, sym:0 };
+const Snapshots    = { A: null, B: null };
+
+/* ── 穩定度監測 ── */
+const StabilityMonitor = {
+  WINDOW:20, THRESHOLD:0.008, history:[],
+  update(lm) {
+    if(!lm) return 0;
+    const pts=[1,168,6,152,4].map(i=>({x:lm[i].x,y:lm[i].y}));
+    this.history.push(pts);
+    if(this.history.length>this.WINDOW) this.history.shift();
+    if(this.history.length<8) return 0;
+    let total=0;
+    for(let i=0;i<5;i++) total+=_std(this.history.map(f=>f[i].x))+_std(this.history.map(f=>f[i].y));
+    return Math.max(0,Math.min(100,(1-(total/10)/this.THRESHOLD)*100));
+  },
+  reset(){ this.history=[]; }
+};
+
+/* ── SMA 平滑 ── */
+const Smoother = {
+  N:10, buf:{masseter:[],brow:[],sym:[]},
+  push(k,v){
+    this.buf[k].push(v);
+    if(this.buf[k].length>this.N) this.buf[k].shift();
+    return this.buf[k].reduce((a,b)=>a+b,0)/this.buf[k].length;
+  },
+  reset(){ this.buf={masseter:[],brow:[],sym:[]}; }
+};
+
+/* ── 結構代償指數（SCI）專用平滑器 ──
+   S（臉部對稱度偏差%）每幀都有可能因頭部輕微晃動跳動
+   用獨立的 10 幀 SMA 讓 0-10 指數穩定顯示，不因單幀異常飆高 */
+const SymCISmoother = {
+  N: 10, buf: [],
+  push(rawS) {
+    // 將 S（0~100% 偏差）映射為 0~10 代償指數（越高越緊繃）
+    // 公式：CI = min(10, S * 0.7)
+    //   S=0%  → CI=0.0（完美對稱）
+    //   S=2%  → CI=1.4（輕微，綠色）
+    //   S=3.2%→ CI=2.2（開始黃色警示）
+    //   S=8%  → CI=5.6（進入紅色）
+    //   S=14%+→ CI=10（最大值）
+    const ci = Math.min(10, rawS * 0.7);
+    this.buf.push(ci);
+    if(this.buf.length > this.N) this.buf.shift();
+    return this.buf.reduce((a,b)=>a+b,0) / this.buf.length;
+  },
+  reset() { this.buf = []; }
+};
+
+/* ── 自動校準 ── */
+const AutoCalib = {
+  FRAMES:30, buf:{masseter:[],brow:[]}, done:false,
+  collect(rawM,rawB){
+    if(this.done) return;
+    if(rawM>0.001&&rawM<1.0&&rawB>0.01&&rawB<0.5){
+      this.buf.masseter.push(rawM); this.buf.brow.push(rawB);
+    }
+    if(this.buf.masseter.length>=this.FRAMES){
+      STATE.baselineMasseter=_avg(this.buf.masseter)*1.02;
+      STATE.baselineBrow    =_avg(this.buf.brow)*1.05;
+      this.done=true;
+      // 校準完成：隱藏轉圈動畫
+      const co = document.getElementById('calibOverlay');
+      if(co) co.classList.remove('show');
+      speak('ready');
+    } else {
+      const pct=Math.round(this.buf.masseter.length/this.FRAMES*100);
+      const step=Math.ceil(Math.max(this.buf.masseter.length,1)/this.FRAMES*3);
+      setStatus(`▸ 步驟1/3 ${'●'.repeat(step)+'○'.repeat(3-step)} 個人校準 ${pct}%，請保持自然放鬆表情`);
+    }
+  },
+  reset(){ this.buf={masseter:[],brow:[]}; this.done=false; }
+};
+
+/* ── 五級張力色譜 ── */
+function tensionToColor(pct){
+  const s=[{p:0,r:26,g:35,b:126},{p:25,r:0,g:137,b:123},{p:50,r:198,g:204,b:19},{p:75,r:239,g:108,b:0},{p:100,r:183,g:28,b:28}];
+  for(let i=0;i<s.length-1;i++){
+    if(pct<=s[i+1].p){
+      const t=(pct-s[i].p)/(s[i+1].p-s[i].p);
+      return `rgb(${Math.round(_lerp(s[i].r,s[i+1].r,t))},${Math.round(_lerp(s[i].g,s[i+1].g,t))},${Math.round(_lerp(s[i].b,s[i+1].b,t))})`;
+    }
+  }
+  return 'rgb(183,28,28)';
+}
+function tensionRGB(pct){ return tensionToColor(pct).match(/\d+/g).map(Number); }
+
+/* ── 臉部尺寸 ── */
+function getFaceMetrics(lm){
+  return { faceW:Math.abs(lm[234].x-lm[454].x), faceH:Math.abs(lm[10].y-lm[152].y) };
+}
+
+/* ── 原始特徵 ── */
+function getRawMasseterRatio(lm){
+  const lipGap=Math.abs(lm[13].y-lm[14].y), mouthW=Math.abs(lm[61].x-lm[291].x);
+  return mouthW<0.001?0.1:lipGap/mouthW;
+}
+function getRawBrowRatio(lm){
+  const {faceH}=getFaceMetrics(lm); if(faceH<0.01) return 0.05;
+  return ((Math.abs(lm[107].y-lm[159].y)+Math.abs(lm[336].y-lm[386].y))/2)/faceH;
+}
+
+/* ── 張力計算 ── */
+function calcMasseter(lm){
+  if(!STATE.baselineMasseter) return 15;
+  return Math.max(0,Math.min(100,(1-getRawMasseterRatio(lm)/STATE.baselineMasseter)*90+15));
+}
+function calcBrow(lm){
+  if(!STATE.baselineBrow) return 0;
+  const raw  = getRawBrowRatio(lm);
+  const base = STATE.baselineBrow;
+  // 降敏重校：
+  //   放鬆時 raw ≈ base → deviation ≈ 0 → 輸出約 8%（穩定綠色低張力）
+  //   輕微皺眉 deviation 0.05 → 輸出約 20%
+  //   明顯皺眉 deviation 0.15+ → 輸出 35%+
+  //   係數從 380 降至 200，並加 8% 基礎錨點（取代舊版從 0 起跳）
+  const deviation = Math.max(0, 1 - raw / base);
+  return Math.max(0, Math.min(100, deviation * 200 + 8));
+}
+function calcSym(lm){
+  const {faceW}=getFaceMetrics(lm); if(faceW<0.01) return 0;
+  return Math.min(100,Math.abs(lm[1].x-(lm[234].x+lm[454].x)/2)/faceW*100);
+}
+
+/* ── BMA 綜合張力指數（木桶效應加權）── */
+function calcBMAScore(masseter, brow, sym){
+  const alignedSym = Math.min(100, sym * 15);
+  const weightedAvg = (masseter*0.4) + (brow*0.4) + (alignedSym*0.2);
+  const maxTension = Math.max(masseter, brow, alignedSym);
+  return Math.max(0, Math.min(100, (weightedAvg*0.7) + (maxTension*0.3)));
+}
+
+/* ── AI 診斷標籤（校準後門檻）── */
+function generateDiagTags(m, b, s){
+  const tags=[];
+  if      (m>85) tags.push({lv:'critical', txt:'🔴 咬肌峰值張力極高，提示日常可能有不自覺咬牙或夜間磨牙慣性'});
+  else if (m>60) tags.push({lv:'high',     txt:'🟠 咬肌張力偏高，常見於高壓、長期專注或上半身筋膜代償族群'});
+  else if (m>35) tags.push({lv:'mid',      txt:'🟡 咬肌中等張力，屬於正常生理活動範疇'});
+  else           tags.push({lv:'low',      txt:'🟢 咬肌結構處於放鬆狀態，基礎彈性良好'});
+
+  if      (b>75) tags.push({lv:'critical', txt:'🔴 眉間核心張力極高，顳肌與枕後肌群可能同步處於代償狀態'});
+  else if (b>50) tags.push({lv:'high',     txt:'🟠 眉間持續收縮，提示神經系統處於緊繃、焦慮或慢性疲勞狀態'});
+  else if (b>25) tags.push({lv:'mid',      txt:'🟡 輕度眉間張力，建議透過呼吸訓練引導日常自覺放鬆'});
+  else           tags.push({lv:'low',      txt:'🟢 眉間處於自然放鬆狀態，神經系統穩定'});
+
+  if      (s>4.5) tags.push({lv:'high', txt:'🟠 顏面結構偏差（>4.5%），建議關注頸椎與骨盆底的地基穩定度'});
+  else if (s>2.5) tags.push({lv:'mid',  txt:'🟡 輕度結構不對稱，提示身體兩側筋膜張力稍有不均'});
+  else            tags.push({lv:'low',  txt:'🟢 雙側結構對稱良好，身心地基穩定'});
+
+  return tags;
+}
+
+/* ══════════════════════════════════════════
+   object-fit:cover 座標補償
+   ──────────────────────────────────────────
+   MediaPipe landmark (0~1) 是基於 video 原始解析度的比例。
+   CSS object-fit:cover 會把 video 居中裁切放大以填滿容器，
+   導致 landmark 座標與畫面上的實際像素位置不一致。
+   
+   必須計算：
+   1. video 原始長寬比 vs 容器長寬比
+   2. cover 模式下的縮放比例（scale）與偏移（offsetX/Y）
+   3. 把 landmark 的 0~1 比例換算成補償後的畫面像素座標
+   ══════════════════════════════════════════ */
+function getCoverTransform(videoEl, canvasW, canvasH) {
+  const vw = videoEl.videoWidth  || 640;
+  const vh = videoEl.videoHeight || 480;
+  const cw = canvasW;
+  const ch = canvasH;
+
+  const videoAR   = vw / vh;
+  const canvasAR  = cw / ch;
+
+  let scale, offsetX, offsetY;
+  if (videoAR > canvasAR) {
+    // video 更寬 → 以高度為基準，左右裁切
+    scale   = ch / vh;
+    offsetX = (cw - vw * scale) / 2;
+    offsetY = 0;
+  } else {
+    // video 更高 → 以寬度為基準，上下裁切
+    scale   = cw / vw;
+    offsetX = 0;
+    offsetY = (ch - vh * scale) / 2;
+  }
+  return { scale, offsetX, offsetY, vw, vh };
+}
+
+// landmark 正規化座標 → 補償後的畫面像素（含鏡射）
+function lmToScreen(lmX, lmY, t) {
+  // lmX 是 0~1，鏡射後 x = (1 - lmX)
+  const px = (1 - lmX) * t.vw * t.scale + t.offsetX;
+  const py = lmY        * t.vh * t.scale + t.offsetY;
+  return { x: px, y: py };
+}
+
+/* ── 即時疊加熱圖 + 全臉金色 landmark 連線 ── */
+function drawOverlay(canvas, lm, tensions, opacity = 1.0){
+  const ctx = canvas.getContext('2d');
+  const w   = canvas.width;
+  const h   = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  // 校準未完成時完全跳過，畫面保持乾淨
+  if (opacity === 0) return;
+
+  // 整體透明度控制：用 globalAlpha 統一管理
+  ctx.globalAlpha = opacity;
+
+  const video = document.getElementById('videoEl');
+  const t     = getCoverTransform(video, w, h);
+
+  // 方便函式：landmark index → 畫面座標
+  const lc = (i) => lmToScreen(lm[i].x, lm[i].y, t);
+  // 方便函式：{x,y} 正規化座標 → 畫面座標
+  const nc = (nx, ny) => lmToScreen(nx, ny, t);
+
+  const {faceW, faceH} = getFaceMetrics(lm);
+  const mouthL = lm[61], mouthR = lm[291];
+  const outerL = lm[234], outerR = lm[454];
+
+  // ── 熱區（傳入 {x,y} 正規化座標，由 _drawEllipseT 做補償）──
+  const massRx = faceW * t.vw * t.scale * 0.26;
+  const massRy = faceH * t.vh * t.scale * 0.20;
+  _drawEllipseT(ctx, t, { x: outerL.x + faceW*0.05, y: mouthL.y }, tensions.masseter, massRx, massRy);
+  _drawEllipseT(ctx, t, { x: outerR.x - faceW*0.05, y: mouthR.y }, tensions.masseter, massRx, massRy);
+
+  const bL    = _centroid([55,65,52,66].map(i => lm[i]));
+  const bR    = _centroid([285,295,282,296].map(i => lm[i]));
+  const browRx = faceW * t.vw * t.scale * 0.18;
+  const browRy = faceH * t.vh * t.scale * 0.055;
+  const bSmRx  = faceW * t.vw * t.scale * 0.06;
+  const bSmRy  = faceH * t.vh * t.scale * 0.05;
+  _drawEllipseT(ctx, t, { x:(bL.x+bR.x)/2, y:(bL.y+bR.y)/2 }, tensions.brow, browRx, browRy);
+  _drawEllipseT(ctx, t, bL, tensions.brow, bSmRx, bSmRy);
+  _drawEllipseT(ctx, t, bR, tensions.brow, bSmRx, bSmRy);
+
+  // ── 金色連線 ──
+  ctx.strokeStyle = 'rgba(212,175,55,0.45)';
+  ctx.lineWidth   = 0.8;
+
+  function drawPath(indices) {
+    ctx.beginPath();
+    indices.forEach((idx, i) => {
+      const p = lc(idx);
+      i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y);
+    });
+    ctx.stroke();
+  }
+
+  // 臉部輪廓（分段畫，避免首尾連線穿過臉）
+  [10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109,10]
+    .forEach((idx, i, a) => {
+      if(i === 0) return;
+      const p = lc(idx), q = lc(a[i-1]);
+      ctx.beginPath(); ctx.moveTo(q.x,q.y); ctx.lineTo(p.x,p.y); ctx.stroke();
+    });
+
+  // 眉毛
+  [[70,63,105,66,107,55,65,52,53],[300,293,334,296,336,285,295,282,283]].forEach(drawPath);
+
+  // 眼睛
+  [[33,7,163,144,145,153,154,155,133,173,157,158,159,160,161,246,33],
+   [362,382,381,380,374,373,390,249,263,466,388,387,386,385,384,398,362]].forEach(drawPath);
+
+  // 鼻子
+  [[168,6,197,195,5,4,1,19,94,2],[98,97,2,326,327,98]].forEach(drawPath);
+
+  // 嘴唇
+  [[61,146,91,181,84,17,314,405,321,375,291,409,270,269,267,0,37,39,40,185,61],
+   [78,95,88,178,87,14,317,402,318,324,308,415,310,311,312,13,82,81,80,191,78]].forEach(drawPath);
+
+  // ── 關鍵解剖金點 ──
+  ctx.fillStyle = 'rgba(255,215,0,0.85)';
+  [10,152,234,454,33,263,159,386,55,65,285,295,107,336,1,4,61,291,13,14,172,397,136,365,58,288].forEach(i => {
+    const p = lc(i);
+    ctx.beginPath(); ctx.arc(p.x, p.y, 2.2, 0, Math.PI*2); ctx.fill();
+  });
+
+  // 恢復預設透明度
+  ctx.globalAlpha = 1.0;
+}
+
+// 補償版橢圓熱區（傳入正規化中心座標）
+function _drawEllipseT(ctx, t, center, tension, rx, ry) {
+  const p   = lmToScreen(center.x, center.y, t);
+  const col = tensionToColor(tension);
+  const [r,g,b] = col.match(/\d+/g).map(Number);
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.scale(1, ry / rx);
+  const grad = ctx.createRadialGradient(0,0,0,0,0,rx);
+  grad.addColorStop(0,    `rgba(${r},${g},${b},0.68)`);
+  grad.addColorStop(0.4,  `rgba(${r},${g},${b},0.35)`);
+  grad.addColorStop(0.75, `rgba(${r},${g},${b},0.12)`);
+  grad.addColorStop(1,    `rgba(${r},${g},${b},0)`);
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.arc(0,0,rx,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+
+/* ── 結果頁靜態熱力圖 ── */
+function drawResultHeatmap(m,b){
+  const canvas=document.getElementById('resultHeatmapCanvas');
+  const ctx=canvas.getContext('2d');
+  const W=canvas.width,H=canvas.height;
+  ctx.fillStyle='#0a0a0a'; ctx.fillRect(0,0,W,H);
+
+  ctx.strokeStyle='rgba(212,175,55,0.22)'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.ellipse(W/2,H*0.44,W*0.22,H*0.35,0,0,Math.PI*2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(W*0.35,H*0.72); ctx.quadraticCurveTo(W/2,H*0.90,W*0.65,H*0.72); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(W*0.385,H*0.37,W*0.055,H*0.022,0,0,Math.PI*2); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(W*0.615,H*0.37,W*0.055,H*0.022,0,0,Math.PI*2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(W/2,H*0.44); ctx.lineTo(W/2,H*0.60);
+  ctx.moveTo(W*0.445,H*0.62); ctx.quadraticCurveTo(W/2,H*0.65,W*0.555,H*0.62); ctx.stroke();
+
+  function heatZone(x,y,rx,ry,tension){
+    const [r,g,bv]=tensionRGB(tension);
+    const alpha=0.15+(tension/100)*0.78;
+    const grad=ctx.createRadialGradient(x,y,0,x,y,Math.max(rx,ry));
+    grad.addColorStop(0,  `rgba(${r},${g},${bv},${alpha.toFixed(2)})`);
+    grad.addColorStop(0.5,`rgba(${r},${g},${bv},${(alpha*0.38).toFixed(2)})`);
+    grad.addColorStop(1,  `rgba(${r},${g},${bv},0)`);
+    ctx.fillStyle=grad; ctx.beginPath(); ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2); ctx.fill();
+  }
+
+  heatZone(W*0.285,H*0.62,W*0.12,H*0.10,m);
+  heatZone(W*0.715,H*0.62,W*0.12,H*0.10,m);
+  heatZone(W*0.50, H*0.27,W*0.09,H*0.06,b);
+
+  [[W*0.285,H*0.62],[W*0.715,H*0.62],[W*0.50,H*0.27],[W/2,H*0.44]].forEach(([x,y])=>{
+    ctx.beginPath(); ctx.arc(x,y,3,0,Math.PI*2); ctx.fillStyle='rgba(212,175,55,0.65)'; ctx.fill();
+  });
+
+  ctx.font='bold 11px "Share Tech Mono",monospace'; ctx.textAlign='center';
+  const [mr,mg,mb2]=tensionRGB(m);
+  ctx.fillStyle=`rgb(${mr},${mg},${mb2})`;
+  ctx.fillText(`咬肌 ${Math.round(m)}%`,W*0.14,H*0.66);
+  ctx.fillText(`咬肌 ${Math.round(m)}%`,W*0.86,H*0.66);
+  const [br,bg,bb]=tensionRGB(b);
+  ctx.fillStyle=`rgb(${br},${bg},${bb})`;
+  ctx.fillText(`眉心 ${Math.round(b)}%`,W*0.50,H*0.21);
+  ctx.font='9px "Share Tech Mono",monospace'; ctx.textAlign='left'; ctx.fillStyle='#444';
+  ctx.fillText('低 ────── 高  張力色譜',10,H-8);
+}
+
+/* ══════════════════════════════════════════
+   掃描流程 — 10秒倒數
+   sec=10 顯示倒數，保持放鬆
+   sec=9  截圖 A（放鬆基準位）
+   sec=5  提示準備咬合
+   sec=3  三連音指令「咬合！」
+   sec=0  截圖 B（峰值位）+ 白光閃
+   ══════════════════════════════════════════ */
+function startScan(){
+  if(!STATE.isReady||STATE.isScanning) return;
+  STATE.isScanning=true; unlockSpeech(); syncButtons(true);
+  setStatus('▸ 請保持自然放鬆表情...'); speak('countdown');
+
+  const cdEl=document.getElementById('countdownEl');
+  cdEl.style.opacity='1'; let sec=10;
+  cdEl.textContent=sec;
+
+  const tick=setInterval(()=>{
+    speak('countdown');
+    if(sec===9){ captureSnapshot('A'); setStatus('▸ 放鬆基準位已捕捉 ✓'); }
+    if(sec===5) setStatus('▸ 請準備用力咬合！');
+    if(sec===3){ speak('bite'); setStatus('▸ 咬合！請維持...'); }
+    sec--;
+    cdEl.textContent=sec;
+    if(sec===0){
+      clearInterval(tick);
+      setTimeout(()=>{ flashScreen(); captureSnapshot('B'); cdEl.style.opacity='0'; finalizeScan(); },180);
+    }
+  },1000);
+}
+
+function finalizeScan(){
+  STATE.isScanning=false; syncButtons(false); speak('done');
+  setStatus('▸ 掃描完成！報告生成中...');
+  setTimeout(showResult,500);
+}
+
+/* 截圖：video 鏡射 + overlayCanvas 疊合（熱力圖一起進截圖）*/
+function captureSnapshot(label){
+  const video   = document.getElementById('videoEl');
+  const overlay = document.getElementById('overlayCanvas');
+  const c   = document.createElement('canvas');
+  c.width   = overlay.width;
+  c.height  = overlay.height;
+  const ctx = c.getContext('2d');
+
+  // video 以 cover + 鏡射方式繪製，與畫面顯示一致
+  const t = getCoverTransform(video, c.width, c.height);
+  ctx.save();
+  ctx.translate(c.width, 0); ctx.scale(-1, 1);
+  ctx.drawImage(
+    video,
+    0, 0, video.videoWidth, video.videoHeight,
+    t.offsetX, t.offsetY,
+    video.videoWidth  * t.scale,
+    video.videoHeight * t.scale
+  );
+  ctx.restore();
+
+  // overlay 疊上（已含熱圖＋金線）
+  ctx.drawImage(overlay, 0, 0, c.width, c.height);
+  Snapshots[label] = c.toDataURL('image/jpeg', 0.88);
+}
+
+function flashScreen(){
+  const el=document.getElementById('flashEl');
+  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+}
+
+function syncButtons(scanning){
+  ['btnStartMobile','btnStartDesktop'].forEach(id=>{
+    const el=document.getElementById(id); if(!el)return;
+    el.disabled=scanning||!STATE.isReady;
+    el.classList.toggle('scanning',scanning);
+    el.textContent=scanning?'掃描中...':'▸ 開始掃描';
+  });
+}
+
+/* ══════════════════════════════════════════
+   結果頁顯示
+   ══════════════════════════════════════════ */
+function showResult(){
+  const m = Math.round(FinalMetrics.masseter);
+  const b = Math.round(FinalMetrics.brow);
+  const s = parseFloat(FinalMetrics.sym.toFixed(1));
+  const sDisplay = s.toFixed(1);
+
+  // ── BMA 綜合指數（木桶效應演算法） ──
+  const bmaRaw   = calcBMAScore(m, b, s);
+  const bmaScore = (bmaRaw / 10).toFixed(1);
+
+  // ── 對稱度歸一化（排序與分類共用）──
+  const alignedSym = Math.min(100, s * 15);
+
+  // ① 體型分類（五型完整版，單一邏輯，優先順序由上到下）
+  let type, typeDesc;
+  if (m > 60 && b > 50) {
+    type     = '上半身緊繃型 (Upper Body Tension)';
+    typeDesc = '咬肌與眉間同時呈現高張力，顯示典型的上半身緊繃模式。長期容易造成肩頸、後枕部與咀嚼肌群的連動僵硬，需要系統性的釋放。';
+  } else if (b > 50) {
+    type     = '情緒累積型 (Sympathetic Dominance)';
+    typeDesc = '眉間收縮明顯，代表神經系統處於高度專注或焦慮代償狀態。壓力與未消化情緒容易積聚於頭部、胸口與橫膈膜。';
+  } else if (m > 60) {
+    type     = '咬肌主導型 (Masseter Dominance)';
+    typeDesc = '咬肌張力偏高，常見於高壓族群、長期專注工作者，或上半身筋膜慣性代償的族群。建議關注咀嚼習慣與夜間磨牙風險。';
+  } else if (s > 4.5) {
+    type     = '顏面代償型 (Compensation Pattern)';
+    typeDesc = '顏面兩側結構偏移指標偏高，往往源自身體習慣性的單側代償、頸椎姿勢或骨盆不對稱，而非單純臉部問題。';
+  } else {
+    type     = '整體流動順暢型 (Balanced Flow)';
+    typeDesc = '全身張力指標保持在極佳的和諧範圍。肌肉基礎放鬆度高、氣色自然，身體具備良好的自我修復力與空間感。';
+  }
+  document.getElementById('resBodyType').textContent = type;
+  document.getElementById('resTensionIndex').textContent = `BMA 綜合流動指數 ${bmaScore} / 10`;
+
+  // ② 雙拍快照截圖渲染
+  const boxA = document.getElementById('snapRelax'), boxB = document.getElementById('snapBite');
+  boxA.innerHTML = Snapshots.A ? `<img src="${Snapshots.A}" alt="放鬆位">` : '<span>未捕捉</span>';
+  boxB.innerHTML = Snapshots.B ? `<img src="${Snapshots.B}" alt="咬合位">` : '<span>未捕捉</span>';
+
+  // ③ 靜態熱力圖生成
+  drawResultHeatmap(m, b);
+
+  // ④ 指標卡 UI 渲染
+  // 對稱度顏色：s*6 → 5% 時色譜值30，精準呈現微亮橘黃色代償警示
+  // 對稱度 bar：s*10 → 5% 正常上限時顯示50%，7.8% 顯示78%，視覺比例誠實
+  const colorM = tensionToColor(m);
+  const colorB = tensionToColor(b);
+  const colorS = tensionToColor(s * 6);
+  // BMA 指數顏色：對齊 0–10 的三段語意（不用 0–100 色譜，避免中段顯示綠色）
+  // bmaScore 是 0–10 的顯示值，bmaRaw 是 0–100
+  // 用 bmaRaw 對應：< 30 綠（放鬆）/ 30–60 黃（代償）/ > 60 紅（高張）
+  const colorI = bmaRaw < 30 ? '#00897b' : bmaRaw < 60 ? '#FFD700' : '#b71c1c';
+
+  function setCardRaw(vId, barId, displayHTML, barWidth, color){
+    const vEl = document.getElementById(vId), bEl = document.getElementById(barId);
+    if(vEl) vEl.innerHTML = displayHTML;
+    if(bEl){ bEl.style.width = barWidth + '%'; bEl.style.backgroundColor = color; }
+  }
+
+  setCardRaw('resMasseter', 'resMasseterBar', `${m}<span>%</span>`, m, colorM);
+  setCardRaw('resBrow',     'resBrowBar',     `${b}<span>%</span>`, b, colorB);
+
+  // ── 結構代償指數渲染（0–10，越高越緊繃）──
+  // 來源：FinalMetrics.symCI（已經過 SymCISmoother 10幀平滑）
+  const ci         = parseFloat((FinalMetrics.symCI || 0).toFixed(1));
+  const ciBarWidth = Math.min(100, ci * 10);  // 0–10 → 0–100%
+
+  // 三段色彩分流（ALERT 門檻放寬至 3.0，避免正常生理偏差誤觸警示）
+  let ciColor, ciLabel;
+  if (ci <= 3.0) {
+    ciColor = '#00897b';  ciLabel = 'RELAXED';
+  } else if (ci <= 5.5) {
+    ciColor = '#FFD700';  ciLabel = 'ALERT';
+  } else {
+    ciColor = '#b71c1c';  ciLabel = 'STRESS';
+  }
+
+  const ciAlertEl  = document.getElementById('symAlert');
+  const ciStatusEl = document.getElementById('symStatus');
+  const ciCardEl   = document.getElementById('symCard');
+
+  if(ciAlertEl)  ciAlertEl.style.display  = ci > 3.0 ? 'block' : 'none';
+  if(ciStatusEl){ ciStatusEl.textContent  = ciLabel; ciStatusEl.style.color = ciColor; }
+  if(ciCardEl)   ciCardEl.style.borderColor = ci > 3.0
+    ? (ci > 5.5 ? 'rgba(183,28,28,0.5)' : 'rgba(255,215,0,0.4)')
+    : '#1a1a1a';
+
+  setCardRaw('resSym', 'resSymBar',
+    `${ci}<span> / 10</span>`,
+    ciBarWidth,
+    ciColor
+  );
+
+  setCardRaw('resPRI', 'resPRIBar', `${bmaScore}<span> / 10</span>`, bmaRaw, colorI);
+
+  // ⑤ 琥珀流動膏建議
+  // 三項統一用 0~100 歸一化空間排序：M、B 直接用，對稱度用 alignedSym（s*15）
+  const suggestions = [
+    {
+      zone: '下顎與耳前顳肌群',
+      val:  m,
+      name: '琥珀流動膏 | 舌抵上顎與下顎鬆綁',
+      area: '雙側咬肌、下顎骨後緣、耳前下方',
+      note: '引導：取適量油膏於指腹，由後向前打圈揉開。啟動呼吸重訓模組：保持嘴唇微張，將舌尖輕輕抵在上顎。吸氣時感覺面部空間擴展，呼氣時放鬆，讓下顎骨隨油膏向下沉降，釋放日常緊咬的慣性。'
+    },
+    {
+      zone: '後枕下肌群與肩頸鏈',
+      val:  b,
+      name: '琥珀流動膏 | 後腦勺神經鬆綁練習',
+      area: '後腦勺下緣筋膜（枕後線）、兩側斜方肌',
+      note: '引導：將油膏塗抹於後枕部。啟動呼吸重訓模組：吸氣時微微收下巴，用後腦勺輕輕向後頂住指腹（停留 5 秒）；呼氣時瞬間完全放鬆，解開後腦勺的緊繃防禦。'
+    },
+    {
+      zone: '軀幹與結構地基對齊',
+      val:  alignedSym,
+      name: '琥珀流動膏 | 單側深層減壓練習',
+      area: '單側習慣性代償肩頸、右上腹橫膈膜、骨盆底薦椎周邊',
+      note: '引導：將油膏塗抹於習慣性拉扯或代償的那一側。啟動呼吸重訓模組：吸氣時，刻意將氣流送向緊繃的單側腹部與胸腔，用內在的氣體把空間撐開；呼氣時，讓那一側的肩膀緩緩下沉。'
+    }
+  ].sort((a, c) => c.val - a.val);
+
+  const list = document.getElementById('suggestionList'); list.innerHTML = '';
+  suggestions.forEach((sg, i) => {
+    const div = document.createElement('div'); div.className = 'suggestion-item';
+    div.style.borderLeftColor = tensionToColor(sg.val);
+    div.innerHTML = `<div class="si-priority">優先建議 #${i+1} · ${sg.zone}</div><div class="si-name">${sg.name}</div><div class="si-area">建議部位：${sg.area}</div><div class="si-note">${sg.note}</div>`;
+    list.appendChild(div);
+  });
+
+  // ⑥ AI 診斷標籤（含眉間低張力正面回饋）
+  const tags = generateDiagTags(m, b, s);
+  const diagWrap = document.getElementById('diagTagsResult');
+  diagWrap.innerHTML = '';
+  const lvStyle = {
+    critical: 'border-left:3px solid #b71c1c;background:rgba(183,28,28,0.06);color:#ef9a9a;',
+    high:     'border-left:3px solid #ef6c00;background:rgba(239,108,0,0.06);color:#ffcc80;',
+    mid:      'border-left:3px solid #c6cc13;background:rgba(198,204,19,0.06);color:#e6ee9c;',
+    low:      'border-left:3px solid #00897b;background:rgba(0,137,123,0.06);color:#80cbc4;',
+  };
+  tags.forEach((tag, i) => {
+    const el = document.createElement('div');
+    el.style.cssText = `${lvStyle[tag.lv]}padding:8px 12px;border-radius:0 4px 4px 0;font-size:0.72rem;line-height:1.5;opacity:0;transform:translateX(6px);transition:opacity 0.35s ${i*0.12}s,transform 0.35s ${i*0.12}s;`;
+    el.textContent = tag.txt;
+    diagWrap.appendChild(el);
+    requestAnimationFrame(() => requestAnimationFrame(() => { el.style.opacity = '1'; el.style.transform = 'translateX(0)'; }));
+  });
+
+  // ⑦ BMA 品牌綜合流動文案
+  let brandQuote = '';
+  if (bmaRaw > 75) {
+    brandQuote = '身體正用緊繃的結構承載著高昂的意志。此時，琥珀流動膏與深度呼吸不是強迫放鬆，而是為你僵持的筋膜營造一個得以喘息、重新找回寬廣度的安全空間。';
+  } else if (bmaRaw > 45) {
+    brandQuote = '日常的疲憊與專注已在結構上留下了微小刻痕。讓琥珀流動膏的溫厚質地，引導神經系統從慣性的代償防禦中緩步走出來，重拾核心的流動節律。';
+  } else {
+    brandQuote = '呼吸鏈流暢，身心地基處於和諧與穩定的平衡點。持續維持這份覺察，讓原本就屬於你的輕盈與流動，自然滋養全身的每個細胞。';
+  }
+  document.getElementById('roOintUsage').innerHTML = `
+    <p style="margin-bottom:10px;"><strong style="color:var(--gold)">BMA 綜合流動評估：</strong>${brandQuote}</p>
+    <p style="font-size:0.65rem;color:var(--text-muted)">* 綜合指數反映當下全身筋膜網絡與神經系統的張力協調進度，非醫療診斷。</p>
+  `;
+
+  document.getElementById('resultOverlay').classList.add('show');
+}
+
+/* ══════════════════════════════════════════
+   MediaPipe 回呼
+   ══════════════════════════════════════════ */
+function onResults(results){
+  const canvas=document.getElementById('overlayCanvas');
+  const video=document.getElementById('videoEl');
+  const wrap=document.getElementById('cameraWrap');
+  // canvas 解析度對齊容器顯示尺寸，不跟隨 video 來源解析度
+  canvas.width=wrap.clientWidth||video.videoWidth||640;
+  canvas.height=wrap.clientHeight||video.videoHeight||480;
+  const ctx=canvas.getContext('2d'); ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  if(!results.multiFaceLandmarks?.length){
+    if(!STATE.isScanning) setStatus('▸ 請將臉部移入畫面中央...');
+    STATE.isReady=false; syncButtons(false); return;
+  }
+  const lm=results.multiFaceLandmarks[0];
+  const stability=StabilityMonitor.update(lm);
+  AutoCalib.collect(getRawMasseterRatio(lm),getRawBrowRatio(lm));
+
+  const wasReady=STATE.isReady;
+  STATE.isReady=AutoCalib.done&&stability>40;
+
+  if(!STATE.isScanning){
+    syncButtons(false);
+    if(STATE.isReady&&!wasReady){ setStatus('✓ 步驟3/3 臉部穩定！請按「開始掃描」▶'); speak('ready'); }
+    else if(AutoCalib.done&&!STATE.isReady) setStatus(`▸ 步驟2/3 穩定中... ${Math.round(stability)}%（需>40%）請保持頭部靜止`);
+  }
+
+  const masseter = Smoother.push('masseter', calcMasseter(lm));
+  const brow     = Smoother.push('brow',     calcBrow(lm));
+  const sym      = Smoother.push('sym',      calcSym(lm));
+  const symCI    = SymCISmoother.push(sym);
+
+  FinalMetrics.masseter = masseter;
+  FinalMetrics.brow     = brow;
+  FinalMetrics.sym      = sym;
+  FinalMetrics.symCI    = symCI;
+
+  // 校準未完成 → 完全不畫熱區（顏色不跳動）
+  // 校準完成但穩定度不足 → 熱區透明度降低（淡化而非跳動）
+  const overlayOpacity = !AutoCalib.done ? 0
+    : stability < 40 ? 0.25
+    : stability < 70 ? 0.6
+    : 1.0;
+  drawOverlay(canvas, lm, {masseter, brow, sym}, overlayOpacity);
+}
+
+/* ── 重新掃描 ── */
+function restartScan(){
+  Object.assign(STATE,{isReady:false,isScanning:false,baselineMasseter:null,baselineBrow:null});
+  Snapshots.A=null; Snapshots.B=null;
+  AutoCalib.reset(); Smoother.reset(); StabilityMonitor.reset(); SymCISmoother.reset();
+  // 重新顯示校準動畫
+  const co = document.getElementById('calibOverlay');
+  if(co) co.classList.add('show');
+  document.getElementById('resultOverlay').classList.remove('show');
+  document.getElementById('onboardingOverlay').classList.remove('hidden');
+  document.querySelectorAll('.ob-step').forEach(s=>s.classList.remove('show'));
+  document.getElementById('obStep4').classList.add('show');
+}
+
+function obNext(n){ document.querySelectorAll('.ob-step').forEach(s=>s.classList.remove('show')); document.getElementById('obStep'+n)?.classList.add('show'); }
+function setStatus(msg){ const el=document.getElementById('statusBar'); if(el) el.textContent=msg; }
+function resizeCanvas(){
+  const c=document.getElementById('overlayCanvas');
+  const wrap=document.getElementById('cameraWrap');
+  c.width=wrap.clientWidth||640; c.height=wrap.clientHeight||480;
+}
+
+/* ── 音效 ── */
+let _audioCtx=null;
+function _getAudioCtx(){ if(!_audioCtx){try{_audioCtx=new(window.AudioContext||window.webkitAudioContext)();}catch(e){}}return _audioCtx; }
+function _tone(freq,startTime,duration,vol=0.35,type='sine'){
+  const ctx=_getAudioCtx();if(!ctx)return;
+  const osc=ctx.createOscillator(),gain=ctx.createGain();
+  osc.connect(gain);gain.connect(ctx.destination);osc.type=type;osc.frequency.value=freq;
+  gain.gain.setValueAtTime(0,startTime);gain.gain.linearRampToValueAtTime(vol,startTime+0.02);
+  gain.gain.setValueAtTime(vol,startTime+duration-0.03);gain.gain.linearRampToValueAtTime(0,startTime+duration);
+  osc.start(startTime);osc.stop(startTime+duration);
+}
+const SFX={
+  ready(){ const ctx=_getAudioCtx();if(!ctx)return;const t=ctx.currentTime;_tone(523,t,0.15);_tone(659,t+0.18,0.2); },
+  countdown(){ const ctx=_getAudioCtx();if(!ctx)return;_tone(440,ctx.currentTime,0.1,0.25); },
+  bite(){ const ctx=_getAudioCtx();if(!ctx)return;const t=ctx.currentTime;_tone(880,t,0.08,0.4);_tone(880,t+0.1,0.08,0.4);_tone(1047,t+0.2,0.15,0.4); },
+  done(){ const ctx=_getAudioCtx();if(!ctx)return;const t=ctx.currentTime;_tone(659,t,0.15);_tone(523,t+0.18,0.25); },
+};
+function speak(key){ const ctx=_getAudioCtx();if(!ctx)return; ctx.state==='suspended'?ctx.resume().then(()=>SFX[key]&&SFX[key]()):SFX[key]&&SFX[key](); }
+function unlockSpeech(){ if(STATE.speechUnlocked)return; const ctx=_getAudioCtx();if(ctx&&ctx.state==='suspended')ctx.resume();if(ctx)_tone(1,ctx.currentTime,0.01,0.001); STATE.speechUnlocked=true; const b=document.getElementById('audioUnlockBanner');if(b)b.style.display='none'; }
+function onAudioUnlockClick(){ unlockSpeech();SFX.ready(); const b=document.getElementById('audioUnlockBanner');if(b){b.innerHTML='<span>✅</span><span style="font-family:Orbitron,sans-serif;font-size:0.55rem;color:#00c853;letter-spacing:1.5px"> 音效已啟用</span>';b.style.borderColor='rgba(0,200,83,0.6)';setTimeout(()=>b.style.display='none',2000);} }
+document.addEventListener('touchstart',unlockSpeech,{once:true});
+document.addEventListener('mousedown', unlockSpeech,{once:true});
+
+/* ── 輔助函式 ── */
+function _std(arr){ const m=arr.reduce((a,b)=>a+b,0)/arr.length; return Math.sqrt(arr.reduce((a,b)=>a+(b-m)**2,0)/arr.length); }
+function _avg(arr){ return arr.reduce((a,b)=>a+b,0)/arr.length; }
+function _lerp(a,b,t){ return a+(b-a)*t; }
+function _centroid(pts){ return{x:pts.reduce((s,p)=>s+p.x,0)/pts.length,y:pts.reduce((s,p)=>s+p.y,0)/pts.length}; }
+
+/* ── 相機初始化 ── */
+async function init(){
+  setStatus('▸ 載入 MediaPipe Face Mesh...');
+  const faceMesh=new FaceMesh({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${f}`});
+  faceMesh.setOptions({maxNumFaces:1,refineLandmarks:true,minDetectionConfidence:0.7,minTrackingConfidence:0.5});
+  faceMesh.onResults(onResults);
+
+  const video = document.getElementById('videoEl');
+
+  // ✅ 只用 MediaPipe Camera 物件管理相機，不額外呼叫 getUserMedia
+  // 雙重初始化（getUserMedia + Camera）在 Android 上會互搶相機資源
+  // 造成 NotReadableError: Could not start video source
+  let lastFrame = 0;
+  const fpsInterval = Device.isMobile ? 1000/15 : 1000/30;
+
+  const camera = new Camera(video, {
+    onFrame: async () => {
+      const now = performance.now();
+      if (now - lastFrame < fpsInterval) return;
+      lastFrame = now;
+      const canvas = document.getElementById('overlayCanvas');
+      const wrap   = document.getElementById('cameraWrap');
+      canvas.width  = wrap.clientWidth;
+      canvas.height = wrap.clientHeight;
+      await faceMesh.send({ image: video });
+    },
+    // 手機優先用前鏡頭，解析度不強求，讓裝置自行選擇
+    width: Device.isMobile ? 480 : 640,
+    height: Device.isMobile ? 640 : 480,
+    facingMode: 'user',
+  });
+
+  try {
+    await camera.start();
+    setStatus('▸ 相機就緒，請面向鏡頭...');
+  } catch(e) {
+    console.error('Camera start error:', e);
+    const msg = e.name === 'NotReadableError'
+      ? '✕ 相機被其他應用程式佔用，請關閉其他使用相機的 App 後重新整理。'
+      : e.name === 'NotAllowedError'
+      ? '✕ 請允許瀏覽器存取相機，並重新整理頁面。'
+      : `✕ 相機啟動失敗（${e.name}），請重新整理頁面。`;
+    setStatus(msg);
+  }
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  document.getElementById('startBtn').addEventListener('click',()=>{
+    document.getElementById('onboardingOverlay').classList.add('hidden');
+    init();
+  });
+  window.addEventListener('resize',resizeCanvas);
+});
+</script>
+</body>
+</html>

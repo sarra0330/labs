@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>BMA — Body Mind Algorithm</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════════════════════
+   BMA RWD v2.6
+   v2.5 修正：穩定門檻40%、眉間靈敏度、移除紅圈
+   v2.6 修正：咬肌熱圖中心改為「嘴角同高+臉頰外側」
+              （不再用嘴角↔下巴中點，那個位置太低）
+   策略：video 保留 CSS scaleX(-1)（鏡像給用戶看）
+         canvas 完全不加 CSS transform
+         drawHeatmap() 內部改用「鏡射 x 座標」對齊 video
+         公式：畫面 x = (1 - landmark.x) * canvasWidth
+   斷點：手機 <768px | 平板 768–1199px（黃金）| 桌機 ≥1200px
+   ═══════════════════════════════════════════════════════════ */
+
+:root {
+  --bg:           #000000;
+  --panel-bg:     #080808;
+  --panel-border: #1c1c1c;
+  --gold:         #D4AF37;
+  --gold-bright:  #FFD700;
+  --gold-dim:     rgba(212,175,55,0.15);
+  --text-primary: #e8e8e8;
+  --text-muted:   #666;
+  --text-dim:     #333;
+  --t0: #1a237e;
+  --t1: #00897b;
+  --t2: #c6cc13;
+  --t3: #ef6c00;
+  --t4: #b71c1c;
+  --sp-xs: 6px;
+  --sp-sm: 10px;
+  --sp-md: 16px;
+  --touch-min: 44px;
+  --safe-top:    env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left:   env(safe-area-inset-left, 0px);
+  --safe-right:  env(safe-area-inset-right, 0px);
+}
+
+*, *::before, *::after {
+  margin:0; padding:0; box-sizing:border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+html, body {
+  width:100%; height:100%;
+  background:var(--bg); color:var(--text-primary);
+  font-family:'Share Tech Mono',monospace;
+  overflow:hidden; -webkit-font-smoothing:antialiased;
+}
+
+/* ── 頂部標題列 ─────────────────────────────────────────── */
+#header {
+  position:fixed; top:0; left:0; right:0; z-index:100;
+  height:calc(52px + var(--safe-top)); padding-top:var(--safe-top);
+  display:flex; align-items:center; justify-content:space-between;
+  padding-left:calc(var(--sp-md) + var(--safe-left));
+  padding-right:calc(var(--sp-md) + var(--safe-right));
+  background:rgba(0,0,0,0.92); border-bottom:1px solid var(--panel-border);
+  backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+}
+.logo { font-family:'Orbitron',sans-serif; font-size:clamp(0.9rem,2.5vw,1.15rem); font-weight:900; color:var(--gold); letter-spacing:4px; line-height:1; }
+.logo-sub { font-size:clamp(0.42rem,1.1vw,0.58rem); color:var(--text-muted); letter-spacing:2px; margin-top:3px; display:block; }
+.mode-toggle { display:flex; border:1px solid var(--gold); border-radius:4px; overflow:hidden; }
+.mode-btn { min-height:var(--touch-min); padding:0 14px; background:transparent; border:none; color:var(--gold); font-family:'Orbitron',sans-serif; font-size:clamp(0.5rem,1.4vw,0.62rem); letter-spacing:1.5px; cursor:pointer; transition:background 0.2s,color 0.2s; white-space:nowrap; }
+.mode-btn.active { background:var(--gold); color:#000; font-weight:700; }
+.mode-btn:hover:not(.active) { background:var(--gold-dim); }
+
+/* ── 主體容器 ───────────────────────────────────────────── */
+#app { position:fixed; top:calc(52px + var(--safe-top)); bottom:0; left:0; right:0; display:grid; }
+
+/* 手機 */
+@media (max-width:767px) {
+  #app { grid-template-columns:1fr; grid-template-rows:1fr auto; grid-template-areas:"camera" "bottom-bar"; }
+  #panel-left  { display:none !important; }
+  #panel-right { display:none !important; }
+  #camera-area { grid-area:camera; }
+  #bottom-bar  { grid-area:bottom-bar; display:flex !important; padding-bottom:var(--safe-bottom); }
+  #tablet-action-overlay { display:none !important; }
+  #mobile-drawer { display:block !important; }
+}
+/* 平板（黃金標準） */
+@media (min-width:768px) and (max-width:1199px) {
+  #app { grid-template-columns:300px 1fr; grid-template-rows:1fr; grid-template-areas:"left camera"; }
+  #panel-left  { grid-area:left; display:flex !important; }
+  #panel-right { display:none !important; }
+  #camera-area { grid-area:camera; }
+  #bottom-bar  { display:none !important; }
+  #mobile-drawer { display:none !important; }
+  #tablet-action-overlay { display:flex !important; }
+}
+/* 桌機 */
+@media (min-width:1200px) {
+  #app { grid-template-columns:280px 1fr 280px; grid-template-rows:1fr; grid-template-areas:"left camera right"; }
+  #panel-left  { grid-area:left;  display:flex !important; }
+  #panel-right { grid-area:right; display:flex !important; }
+  #camera-area { grid-area:camera; }
+  #bottom-bar  { display:none !important; }
+  #mobile-drawer { display:none !important; }
+  #tablet-action-overlay { display:none !important; }
+}
+
+/* ── 側欄 ───────────────────────────────────────────────── */
+.side-panel { display:none; background:var(--panel-bg); border-color:var(--panel-border); border-style:solid; flex-direction:column; gap:var(--sp-md); padding:var(--sp-md); overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch; }
+#panel-left  { border-right-width:1px; }
+#panel-right { border-left-width:1px; }
+.side-panel::-webkit-scrollbar { width:3px; }
+.side-panel::-webkit-scrollbar-thumb { background:#222; border-radius:2px; }
+
+.sec-title { font-family:'Orbitron',sans-serif; font-size:0.58rem; letter-spacing:3px; color:var(--gold); text-transform:uppercase; border-bottom:1px solid var(--panel-border); padding-bottom:var(--sp-xs); flex-shrink:0; }
+
+/* 穩定度 */
+.stab-row { display:flex; justify-content:space-between; align-items:baseline; font-size:0.7rem; margin-bottom:var(--sp-xs); color:var(--text-muted); }
+.stab-row strong { color:#fff; font-size:0.95rem; }
+.stab-wrap { height:8px; background:#111; border-radius:2px; overflow:hidden; border:1px solid #1e1e1e; }
+.stab-bar  { height:100%; width:0%; background:linear-gradient(90deg,var(--t1),var(--gold)); border-radius:2px; transition:width 0.25s,background 0.4s; }
+.stab-bar.ready { background:linear-gradient(90deg,#00c853,var(--gold-bright)); }
+
+/* 指標卡 */
+.metric-card { background:#0c0c0c; border:1px solid #1a1a1a; border-radius:4px; padding:var(--sp-sm) var(--sp-md); }
+.mc-name { font-size:0.55rem; color:#555; letter-spacing:2px; text-transform:uppercase; }
+.mc-cn   { font-size:0.7rem; color:var(--gold); margin:3px 0 6px; }
+.mc-bar-wrap { height:5px; background:#111; border-radius:2px; overflow:hidden; margin-bottom:5px; }
+.mc-bar { height:100%; width:0%; border-radius:2px; background:var(--t0); transition:width 0.2s,background-color 0.3s; }
+.mc-val { font-size:1.5rem; font-weight:bold; color:#fff; line-height:1; }
+.mc-val span { font-size:0.65rem; color:var(--text-muted); margin-left:3px; }
+
+/* 圖例 */
+.legend { display:flex; flex-direction:column; gap:5px; }
+.legend-item { display:flex; align-items:center; gap:8px; font-size:0.65rem; }
+.legend-dot  { width:9px; height:9px; border-radius:2px; flex-shrink:0; }
+.legend-text { color:var(--text-muted); }
+.legend-text strong { color:#bbb; }
+
+/* 診斷標籤 */
+.diag-wrap { display:flex; flex-direction:column; gap:5px; }
+.diag-tag { padding:7px 10px; border-radius:3px; font-size:0.68rem; border-left:3px solid; background:rgba(255,255,255,0.02); line-height:1.45; opacity:0; transform:translateX(8px); transition:opacity 0.4s,transform 0.4s; }
+.diag-tag.show { opacity:1; transform:translateX(0); }
+.diag-tag.low      { border-color:var(--t1); color:#80cbc4; }
+.diag-tag.mid      { border-color:var(--t2); color:#e6ee9c; }
+.diag-tag.high     { border-color:var(--t3); color:#ffcc80; }
+.diag-tag.critical { border-color:var(--t4); color:#ef9a9a; }
+.diag-placeholder  { font-size:0.62rem; color:var(--text-dim); }
+
+/* 快照 */
+.snap-pair { display:grid; grid-template-columns:1fr 1fr; gap:var(--sp-sm); }
+.snap-label { font-size:0.55rem; color:#555; letter-spacing:1.5px; margin-bottom:4px; display:block; }
+.snap-box { width:100%; aspect-ratio:4/3; background:#0c0c0c; border:1px solid #1a1a1a; border-radius:3px; display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:0.6rem; color:var(--text-dim); }
+.snap-box img { width:100%; height:100%; object-fit:cover; }
+
+/* 按鈕 */
+.btn-scan { width:100%; min-height:var(--touch-min); padding:0 var(--sp-md); background:transparent; border:1px solid var(--gold); color:var(--gold); font-family:'Orbitron',sans-serif; font-size:clamp(0.6rem,1.5vw,0.7rem); letter-spacing:2px; cursor:pointer; border-radius:4px; transition:background 0.2s,color 0.2s,opacity 0.2s; white-space:nowrap; }
+.btn-scan:hover:not(:disabled) { background:var(--gold); color:#000; }
+.btn-scan:disabled { opacity:0.3; cursor:not-allowed; }
+.btn-scan.scanning { border-color:var(--t3); color:var(--t3); animation:pulse 1s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.45} }
+
+.mode-badge { padding:7px 12px; border-radius:3px; text-align:center; font-size:0.62rem; letter-spacing:1.5px; min-height:var(--touch-min); display:flex; align-items:center; justify-content:center; }
+.mode-badge.aesthetic { background:rgba(212,175,55,0.08); color:var(--gold); border:1px solid rgba(212,175,55,0.3); }
+.mode-badge.tmd { background:rgba(0,137,123,0.08); color:#80cbc4; border:1px solid rgba(0,137,123,0.4); }
+
+/* ── 影像區 ─────────────────────────────────────────────── */
+#camera-area { position:relative; overflow:hidden; background:#000; }
+
+/* ✅ video：CSS 鏡像（用戶看鏡射畫面） */
+#videoEl { position:absolute; top:0; left:0; width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
+
+/* ✅ canvas：完全不加 CSS transform
+   鏡像邏輯在 drawHeatmap() 內用座標公式處理
+   避免 CSS 雙重鏡像造成熱圖偏移 */
+#overlayCanvas { position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; }
+
+.guide-v { position:absolute; left:50%; top:0; width:1px; height:100%; background:rgba(212,175,55,0.18); pointer-events:none; }
+.guide-h { position:absolute; top:38%; left:0; width:100%; height:1px; background:rgba(212,175,55,0.1); pointer-events:none; }
+
+#flashEl { position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; z-index:20; }
+#flashEl.flash { animation:flashAnim 0.45s ease-out forwards; }
+@keyframes flashAnim { 0%{opacity:0.9} 100%{opacity:0} }
+
+#countdownEl { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); font-family:'Orbitron',sans-serif; font-size:clamp(5rem,18vw,9rem); font-weight:900; color:var(--gold); text-shadow:0 0 50px rgba(212,175,55,0.7),0 0 100px rgba(212,175,55,0.3); opacity:0; pointer-events:none; z-index:15; transition:opacity 0.2s; }
+
+#statusBar { position:absolute; bottom:0; left:0; right:0; background:rgba(0,0,0,0.8); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); padding:10px 18px; font-size:clamp(0.62rem,1.5vw,0.75rem); color:var(--gold); letter-spacing:2px; text-align:center; border-top:1px solid #1a1a1a; z-index:10; }
+
+/* 平板浮層 */
+#tablet-action-overlay { display:none; position:absolute; top:var(--sp-md); right:var(--sp-md); z-index:30; flex-direction:column; gap:var(--sp-sm); width:200px; }
+
+/* 手機底部列 */
+#bottom-bar { display:none; align-items:center; gap:var(--sp-sm); padding:var(--sp-sm) var(--sp-md); padding-left:calc(var(--sp-md) + var(--safe-left)); padding-right:calc(var(--sp-md) + var(--safe-right)); background:rgba(5,5,5,0.97); border-top:1px solid var(--panel-border); }
+#bottom-bar .btn-scan  { flex:1; }
+#bottom-bar .mode-badge { flex:0 0 auto; padding:0 10px; font-size:0.52rem; }
+
+/* 手機指標浮層 */
+#mobile-drawer { display:none; position:absolute; bottom:0; left:0; right:0; z-index:50; background:rgba(0,0,0,0.88); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); border-top:1px solid var(--panel-border); padding:var(--sp-sm) var(--sp-md); padding-bottom:calc(var(--sp-sm) + var(--safe-bottom)); }
+.mobile-metrics { display:grid; grid-template-columns:repeat(3,1fr); gap:var(--sp-sm); margin-bottom:var(--sp-sm); }
+.mobile-metric  { text-align:center; }
+.mm-label { font-size:0.5rem; color:var(--text-muted); letter-spacing:1px; display:block; margin-bottom:2px; }
+.mm-value { font-size:1.2rem; font-weight:bold; color:#fff; }
+.mm-bar-wrap { height:3px; background:#111; border-radius:2px; margin-top:3px; overflow:hidden; }
+.mm-bar { height:100%; width:0%; border-radius:2px; background:var(--t0); transition:width 0.2s,background 0.3s; }
+</style>
+</head>
+<body>
+
+<header id="header">
+  <div>
+    <div class="logo">BMA</div>
+    <span class="logo-sub">BODY MIND ALGORITHM — TENSION ANALYSIS v2.6</span>
+  </div>
+  <div class="mode-toggle">
+    <button class="mode-btn active" id="modeAesthetic" onclick="setMode('aesthetic')">醫美</button>
+    <button class="mode-btn"        id="modeTMD"       onclick="setMode('tmd')">TMD</button>
+  </div>
+</header>
+
+<div id="app">
+
+  <!-- 左側面板（平板+桌機） -->
+  <div id="panel-left" class="side-panel">
+    <div class="sec-title">即時張力監測</div>
+    <div>
+      <div class="stab-row"><span>臉部穩定度</span><strong id="stabilityPct">0%</strong></div>
+      <div class="stab-wrap"><div class="stab-bar" id="stabilityBar"></div></div>
+    </div>
+    <div class="metric-card">
+      <div class="mc-name">MASSETER TENSION</div>
+      <div class="mc-cn">咬肌張力 · TMJ 核心指標</div>
+      <div class="mc-bar-wrap"><div class="mc-bar" id="barMasseter"></div></div>
+      <div class="mc-val" id="valMasseter">--<span>%</span></div>
+    </div>
+    <div class="metric-card">
+      <div class="mc-name">BROW TENSION</div>
+      <div class="mc-cn">眉間皺眉肌 · 壓力代償指標</div>
+      <div class="mc-bar-wrap"><div class="mc-bar" id="barBrow"></div></div>
+      <div class="mc-val" id="valBrow">--<span>%</span></div>
+    </div>
+    <div class="metric-card">
+      <div class="mc-name">FACIAL SYMMETRY</div>
+      <div class="mc-cn">顱面代償斜率 · 頸椎連動</div>
+      <div class="mc-bar-wrap"><div class="mc-bar" id="barSym"></div></div>
+      <div class="mc-val" id="valSym">--<span>%</span></div>
+    </div>
+    <div class="sec-title">張力色譜說明</div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--t0)"></div><div class="legend-text"><strong>0–20%</strong> 完全放鬆</div></div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--t1)"></div><div class="legend-text"><strong>20–40%</strong> 正常生理範圍</div></div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--t2)"></div><div class="legend-text"><strong>40–60%</strong> 留意代償跡象</div></div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--t3)"></div><div class="legend-text"><strong>60–80%</strong> 建議臨床評估</div></div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--t4)"></div><div class="legend-text"><strong>80–100%</strong> 需優先介入</div></div>
+    </div>
+  </div>
+
+  <!-- 中央影像區 -->
+  <div id="camera-area">
+    <video id="videoEl" autoplay playsinline muted></video>
+    <canvas id="overlayCanvas"></canvas>
+    <div class="guide-v"></div>
+    <div class="guide-h"></div>
+    <div id="flashEl"></div>
+    <div id="countdownEl">5</div>
+    <div id="statusBar">▸ 等待相機初始化...</div>
+
+    <!-- 音效解鎖提示（固定在右下角，不擋臉） -->
+    <div id="audioUnlockBanner" onclick="onAudioUnlockClick()" style="
+      position:absolute; bottom:52px; right:12px; z-index:40;
+      background:rgba(0,0,0,0.75);
+      border:1px solid rgba(212,175,55,0.6);
+      border-radius:4px;
+      padding:8px 14px;
+      display:flex; align-items:center; gap:8px;
+      cursor:pointer;
+      backdrop-filter:blur(8px);
+    ">
+      <span style="font-size:1rem;">🔔</span>
+      <span style="font-family:'Orbitron',sans-serif;font-size:0.55rem;letter-spacing:1.5px;color:var(--gold);">
+        點此解鎖音效
+      </span>
+    </div>
+
+    <!-- 平板浮層操作 -->
+    <div id="tablet-action-overlay">
+      <div class="mode-badge aesthetic" id="modeBadgeTablet">醫美模式 — 用力咬合</div>
+      <button class="btn-scan" id="btnStartTablet" onclick="startScan()" disabled>▸ 開始掃描</button>
+      <div class="snap-pair">
+        <div><span class="snap-label">放鬆位</span><div class="snap-box" id="snapA_t"><span>—</span></div></div>
+        <div><span class="snap-label">峰值位</span><div class="snap-box" id="snapB_t"><span>—</span></div></div>
+      </div>
+    </div>
+
+    <!-- 手機指標浮層 -->
+    <div id="mobile-drawer">
+      <div class="mobile-metrics">
+        <div class="mobile-metric"><span class="mm-label">咬肌</span><div class="mm-value" id="mValMasseter">--</div><div class="mm-bar-wrap"><div class="mm-bar" id="mBarMasseter"></div></div></div>
+        <div class="mobile-metric"><span class="mm-label">眉間</span><div class="mm-value" id="mValBrow">--</div><div class="mm-bar-wrap"><div class="mm-bar" id="mBarBrow"></div></div></div>
+        <div class="mobile-metric"><span class="mm-label">對稱</span><div class="mm-value" id="mValSym">--</div><div class="mm-bar-wrap"><div class="mm-bar" id="mBarSym"></div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 右側面板（桌機） -->
+  <div id="panel-right" class="side-panel">
+    <div class="sec-title">掃描操作</div>
+    <div class="mode-badge aesthetic" id="modeBadgeDesktop">醫美模式 — 請用力咬合至峰值</div>
+    <button class="btn-scan" id="btnStartDesktop" onclick="startScan()" disabled>▸ 開始掃描</button>
+    <div class="sec-title">雙拍快照</div>
+    <div class="snap-pair">
+      <div><span class="snap-label">CAPTURE A · 放鬆位</span><div class="snap-box" id="snapA_d"><span>尚未捕捉</span></div></div>
+      <div><span class="snap-label">CAPTURE B · 峰值位</span><div class="snap-box" id="snapB_d"><span>尚未捕捉</span></div></div>
+    </div>
+    <div class="sec-title">AI 診斷標籤</div>
+    <div class="diag-wrap" id="diagTagsDesktop">
+      <div class="diag-placeholder">完成掃描後自動生成...</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- 手機底部列 -->
+<div id="bottom-bar">
+  <div class="mode-badge aesthetic" id="modeBadgeMobile">醫美</div>
+  <button class="btn-scan" id="btnStartMobile" onclick="startScan()" disabled>▸ 開始掃描</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js"></script>
+<script>
+// ════════════════════════════════════════════════════════════
+// BMA Core Engine v1.2
+//
+// ✅ v1.1 修正：Canvas 鏡像 Bug
+// ✅ v1.2 修正：雙拍時序 Bug
+//   舊版：按下按鈕瞬間就截圖 A（病人還沒準備好）
+//   新版時序：
+//     sec=5 → 倒數開始，語音提示「請保持放鬆」
+//     sec=4 → 截圖 A（放鬆基準位）病人已看到倒數穩定下來
+//     sec=3 → 語音「請準備咬合」
+//     sec=2 → 語音「咬合！」
+//     sec=1 → 維持咬合
+//     sec=0 → 截圖 B（峰值位）+ 白光閃爍
+//
+// 舊版問題：
+//   CSS: #overlayCanvas { transform: scaleX(-1) }   ← 第一次鏡像
+//   JS:  ctx.scale(-1,1); ctx.translate(-w,0);       ← 第二次鏡像
+//   兩次鏡像在數學上抵消，座標系統混亂 → 熱圖飄移
+//
+// 修正方案：
+//   CSS: #overlayCanvas 不加任何 transform
+//   JS:  drawHeat() 內計算畫面座標時，x 軸用鏡射公式：
+//        screenX = (1 - landmark.x) * canvasWidth
+//        這樣就能精準對齊 CSS scaleX(-1) 的 video 畫面
+// ════════════════════════════════════════════════════════════
+
+const Device = {
+  get isMobile()  { return window.innerWidth < 768; },
+  get isTablet()  { return window.innerWidth >= 768 && window.innerWidth < 1200; },
+  get isDesktop() { return window.innerWidth >= 1200; },
+};
+
+const STATE = {
+  mode: 'aesthetic',
+  isReady: false,
+  isScanning: false,
+  lastLandmarks: null,
+  baselineMasseter: null,  // 放鬆時嘴唇開合比例基準
+  baselineBrow:     null,  // 放鬆時眉頭間距比例基準
+  speechUnlocked: false,
+};
+
+const LM = {
+  // ── 咬肌（Masseter）解剖正確點位 v1.6 ───────────────────
+  // 咬肌的真實解剖位置：耳朵前下方到下顎角（不是臉頰中段）
+  // 用「下顎角錨點」定位，不再用整個臉頰群組取重心
+  //
+  // 關鍵錨點說明（MediaPipe 478點）：
+  //   172 / 397 = 下顎角最突出點（左/右）← 咬肌最下緣
+  //   136 / 365 = 下顎骨體中段（左/右）
+  //   58  / 288 = 顴弓前端（左/右）← 咬肌最上緣
+  //   132 / 361 = 臉頰中下段（左/右）← 咬肌中腹
+
+  // ✅ 只取「下顎角區域」的點，避免中心偏高
+  masseterLeft:  [172, 136, 58, 132, 149, 150],
+  masseterRight: [397, 365, 288, 361, 378, 379],
+
+  // ── 顳肌（Temporalis）─ TMD 模式太陽穴區域 ────────────────
+  temporalisLeft:  [21, 54, 103, 67, 109, 162],
+  temporalisRight: [251, 284, 332, 297, 338, 389],
+
+  // ── 眉間皺眉肌（Corrugator）────────────────────────────
+  browInnerLeft:  [55, 65, 52, 66],
+  browInnerRight: [285, 295, 282, 296],
+
+  // ── 基準點 ───────────────────────────────────────────────
+  cheekLeft:   [234],
+  cheekRight:  [454],
+  noseTip:     [1],
+  chin:        [152],
+  foreheadTop: [10],
+};
+
+// 穩定度監測 v2.4
+// 問題：背景亮窗/光線變化讓 landmark 輕微抖動，THRESHOLD 0.003 太嚴格
+// 修正：
+//   1. THRESHOLD 從 0.003 → 0.008（放寬2.5倍）
+//   2. WINDOW 從 30 → 20（更快收斂）
+//   3. 只用臉部中心5個點（移除容易受光線影響的邊緣點）
+const StabilityMonitor = {
+  WINDOW: 20,
+  THRESHOLD: 0.008,  // 放寬，現實環境友善
+  history: [],
+  update(lm) {
+    if (!lm) return 0;
+    // 只用臉部最穩定的中心點（鼻尖、兩眼內角、下巴）
+    // 移除臉頰外側點（234,454），這些點容易受頭部角度影響
+    const pts = [1, 168, 6, 152, 4].map(i => ({ x: lm[i].x, y: lm[i].y }));
+    this.history.push(pts);
+    if (this.history.length > this.WINDOW) this.history.shift();
+    if (this.history.length < 8) return 0;
+    let total = 0;
+    for (let i = 0; i < 5; i++) {
+      total += std(this.history.map(f => f[i].x)) + std(this.history.map(f => f[i].y));
+    }
+    return Math.max(0, Math.min(100, (1 - (total/10) / this.THRESHOLD) * 100));
+  },
+  reset() { this.history = []; }
+};
+
+// SMA 平滑
+const Smoother = {
+  N:10, buf:{masseter:[],brow:[],sym:[]},
+  push(k,v) {
+    this.buf[k].push(v);
+    if (this.buf[k].length>this.N) this.buf[k].shift();
+    return this.buf[k].reduce((a,b)=>a+b,0)/this.buf[k].length;
+  }
+};
+
+// 五級色譜
+function tensionToColor(pct) {
+  const stops=[{p:0,r:26,g:35,b:126},{p:25,r:0,g:137,b:123},{p:50,r:198,g:204,b:19},{p:75,r:239,g:108,b:0},{p:100,r:183,g:28,b:28}];
+  for (let i=0;i<stops.length-1;i++) {
+    if (pct<=stops[i+1].p) {
+      const t=(pct-stops[i].p)/(stops[i+1].p-stops[i].p);
+      return `rgb(${Math.round(lerp(stops[i].r,stops[i+1].r,t))},${Math.round(lerp(stops[i].g,stops[i+1].g,t))},${Math.round(lerp(stops[i].b,stops[i+1].b,t))})`;
+    }
+  }
+  return 'rgb(183,28,28)';
+}
+
+// ── 臉部尺寸基準 ──────────────────────────────────────────
+function getFaceMetrics(lm) {
+  const faceW = Math.abs(lm[234].x - lm[454].x);
+  const faceH = Math.abs(lm[10].y  - lm[152].y);
+  return { faceW, faceH };
+}
+
+// ── 自動校準 v2.4 ─────────────────────────────────────────
+// 修正：校準不再等待穩定度，一偵測到臉就開始收集
+// 原因：穩定度 0% 時校準永遠不啟動，造成死鎖
+const AutoCalib = {
+  FRAMES: 30,
+  buf: { masseter:[], brow:[] },
+  done: false,
+
+  collect(rawMasseter, rawBrow) {
+    if (this.done) return;
+    // 只收集合理範圍的數值（過濾異常幀）
+    if (rawMasseter > 0.001 && rawMasseter < 1.0 &&
+        rawBrow > 0.01 && rawBrow < 0.5) {
+      this.buf.masseter.push(rawMasseter);
+      this.buf.brow.push(rawBrow);
+    }
+    if (this.buf.masseter.length >= this.FRAMES) {
+      STATE.baselineMasseter = avg(this.buf.masseter) * 1.02;
+      STATE.baselineBrow     = avg(this.buf.brow)     * 1.05;
+      this.done = true;
+      setStatus('✓ 個人基準校準完成！請保持靜止等穩定度達標後按「開始掃描」');
+      speak('ready');
+    } else {
+      const progress = Math.round(this.buf.masseter.length / this.FRAMES * 100);
+      const step = Math.ceil(Math.max(this.buf.masseter.length,1) / this.FRAMES * 3);
+      const dots = '●'.repeat(step) + '○'.repeat(3 - step);
+      setStatus(`▸ 步驟1/3 ${dots} 個人校準中 ${progress}%，請保持自然表情看鏡頭`);
+    }
+  },
+
+  reset() { this.buf={masseter:[],brow:[]}; this.done=false; }
+};
+
+// ── 張力計算 v2.3 ────────────────────────────────────────
+// v2.2 問題：用「臉寬變化」偵測咬肌，頭部低下/靠近也會觸發
+//            → 假陽性，不可靠
+//
+// v2.3 新方案：改用「嘴唇開合比例」作為咬肌代理指標
+//
+//   原理：咬緊牙關時嘴巴必然閉合（上下唇靠近）
+//         而且這個比值是「嘴唇間距 ÷ 嘴巴寬度」
+//         分子分母都用同一個臉的比例，距離/角度不影響
+//
+//   MediaPipe 嘴唇關鍵點：
+//     上唇中點：13（口腔上緣）
+//     下唇中點：14（口腔下緣）
+//     嘴巴左角：61 / 右角：291
+//
+//   放鬆時：上下唇間距約為嘴寬的 5-15%
+//   咬緊時：上下唇間距接近 0%
+//   張嘴時：上下唇間距可達嘴寬的 30-50%
+//
+// 眉間：改用「眉毛整體高度」偵測皺眉
+//   皺眉時眉毛下壓靠近眼睛，eyebrow_y - eye_y 縮小
+
+function getRawMasseterRatio(lm) {
+  // 嘴唇開合比例（不受頭部姿勢影響）
+  const lipGap   = Math.abs(lm[13].y - lm[14].y);   // 上下唇間距
+  const mouthW   = Math.abs(lm[61].x - lm[291].x);  // 嘴巴寬度
+  if (mouthW < 0.001) return 0.1;
+  return lipGap / mouthW;  // 放鬆約 0.05~0.15，咬緊接近 0
+}
+
+function getRawBrowRatio(lm) {
+  // v2.4 改用「眉毛到眼睛的垂直距離 ÷ 臉高」
+  // 皺眉時眉毛下壓靠近眼睛，這個距離縮小
+  // MediaPipe 眉毛中點：左 107 / 右 336
+  // MediaPipe 眼睛上緣：左 159 / 右 386
+  const { faceH } = getFaceMetrics(lm);
+  if (faceH < 0.01) return 0.05;
+  const browToEyeL = Math.abs(lm[107].y - lm[159].y);
+  const browToEyeR = Math.abs(lm[336].y - lm[386].y);
+  // 平均左右，除以臉高歸一化
+  return ((browToEyeL + browToEyeR) / 2) / faceH;
+}
+
+function calcMasseter(lm) {
+  if (!STATE.baselineMasseter) return 15;
+
+  const raw  = getRawMasseterRatio(lm);
+  const base = STATE.baselineMasseter;
+
+  // 嘴唇閉合 → ratio 縮小 → 張力上升
+  // 放鬆時 raw ≈ base → 輸出約15%（基準放鬆值）
+  // 咬緊時 raw → 0   → 輸出接近100%
+  const tension = (1 - raw / base) * 90 + 15;
+  return Math.max(0, Math.min(100, tension));
+}
+
+function calcBrow(lm) {
+  if (!STATE.baselineBrow) return 0;
+  const raw  = getRawBrowRatio(lm);
+  const base = STATE.baselineBrow;
+  // 眉毛下壓 → 距離縮小 → ratio 小 → 張力高
+  // 放大係數 600（更敏感）
+  return Math.max(0, Math.min(100, (1 - raw/base) * 600));
+}
+
+function calcSym(lm) {
+  const { faceW } = getFaceMetrics(lm);
+  if (faceW < 0.01) return 0;
+  const nose = lm[1];
+  const lc   = lm[234], rc = lm[454];
+  const offset = Math.abs(nose.x - (lc.x+rc.x)/2) / faceW;
+  return Math.min(100, offset * 300);
+}
+
+// ════════════════════════════════════════════════════════════
+// drawHeatmap v2.6 最終定位方案
+//
+// 咬肌解剖位置重新確認：
+//   咬肌中腹 ≈ 嘴角同高（Y軸），臉頰最外側（X軸）
+//   不是嘴角和下巴中點！（那個位置太低，在下巴）
+//
+// 新公式：
+//   massCenter Y = mouthY（嘴角高度，不往下偏）
+//   massCenter X = outerX（臉頰最外側，往內約5%）
+// ════════════════════════════════════════════════════════════
+function drawHeatmap(canvas, lm, tensions) {
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const { faceW, faceH } = getFaceMetrics(lm);
+
+  const mouthL = lm[61],  mouthR = lm[291];
+  const outerL = lm[234], outerR = lm[454];
+  const eyeL   = lm[33],  eyeR   = lm[263];
+
+  // ✅ 咬肌中心 = 嘴角同高，臉頰外側往內5%
+  const massCenterL = { x: outerL.x + faceW * 0.05, y: mouthL.y };
+  const massCenterR = { x: outerR.x - faceW * 0.05, y: mouthR.y };
+
+  if (STATE.mode === 'aesthetic') {
+    drawEllipseDirect(ctx, w, h, massCenterL, tensions.masseter,
+      faceW * w * 0.26, faceH * h * 0.20);
+    drawEllipseDirect(ctx, w, h, massCenterR, tensions.masseter,
+      faceW * w * 0.26, faceH * h * 0.20);
+  } else {
+    // TMD：縱向，從嘴角往上延伸到太陽穴
+    drawEllipseDirect(ctx, w, h, massCenterL, tensions.masseter,
+      faceW * w * 0.14, faceH * h * 0.30);
+    drawEllipseDirect(ctx, w, h, massCenterR, tensions.masseter,
+      faceW * w * 0.14, faceH * h * 0.30);
+    // 顳肌
+    drawEllipseDirect(ctx, w, h,
+      { x: outerL.x + faceW*0.06, y: eyeL.y - faceH*0.08 },
+      tensions.masseter * 0.65, faceW*w*0.13, faceH*h*0.13);
+    drawEllipseDirect(ctx, w, h,
+      { x: outerR.x - faceW*0.06, y: eyeR.y - faceH*0.08 },
+      tensions.masseter * 0.65, faceW*w*0.13, faceH*h*0.13);
+  }
+
+  // 眉間連續熱區
+  const browL = centroid(LM.browInnerLeft.map(i => lm[i]));
+  const browR = centroid(LM.browInnerRight.map(i => lm[i]));
+  const browCX = (browL.x + browR.x) / 2;
+  const browCY = (browL.y + browR.y) / 2;
+  drawEllipseDirect(ctx, w, h, { x: browCX, y: browCY }, tensions.brow,
+    faceW * w * 0.18, faceH * h * 0.055);
+  drawEllipseDirect(ctx, w, h, browL, tensions.brow, faceW*w*0.06, faceH*h*0.05);
+  drawEllipseDirect(ctx, w, h, browR, tensions.brow, faceW*w*0.06, faceH*h*0.05);
+
+  // 金色基準點（只保留嘴角和臉寬外側，確認定位用）
+  [mouthL, mouthR, outerL, outerR, { x: lm[1].x, y: lm[1].y }].forEach(p => {
+    ctx.beginPath();
+    ctx.arc((1-p.x)*w, p.y*h, 2.5, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(212,175,55,0.7)';
+    ctx.fill();
+  });
+}
+
+// ── 橢圓熱圖：直接傳入中心座標（不再用 indices）────────────
+function drawEllipseDirect(ctx, w, h, center, tension, rx, ry) {
+  // 鏡射 x 座標對齊 CSS scaleX(-1) 的 video
+  const cx  = (1 - center.x) * w;
+  const cy  = center.y * h;
+  const col = tensionToColor(tension);
+  const [r,g,b] = col.match(/\d+/g).map(Number);
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(1, ry / rx);  // 縮放 y 軸模擬橢圓
+
+  const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+  grad.addColorStop(0,    `rgba(${r},${g},${b},0.68)`);
+  grad.addColorStop(0.4,  `rgba(${r},${g},${b},0.35)`);
+  grad.addColorStop(0.75, `rgba(${r},${g},${b},0.12)`);
+  grad.addColorStop(1,    `rgba(${r},${g},${b},0)`);
+
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(0, 0, rx, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+// 保留舊版 drawEllipseHeat 以防其他地方引用
+function drawEllipseHeat(ctx, w, h, lm, indices, tension, rx, ry) {
+  const c = centroid(indices.map(i => lm[i]));
+  drawEllipseDirect(ctx, w, h, c, tension, rx, ry);
+}
+
+// 掃描流程
+// 修正後時序：
+//   sec=5 顯示倒數，語音「請保持放鬆」
+//   sec=4 截圖 A（放鬆基準位）← 病人已看到倒數，表情已穩定
+//   sec=3 語音「請準備咬合」
+//   sec=2 語音「咬合！」← 給病人1秒咬到最緊
+//   sec=1 維持咬合
+//   sec=0 截圖 B（峰值位）+ 白光閃爍
+function startScan() {
+  if (!STATE.isReady||STATE.isScanning) return;
+  STATE.isScanning=true;
+  unlockSpeech();
+  syncButtons(true);
+
+  setStatus('▸ 請保持自然放鬆表情...');
+  speak('countdown'); // 開始倒數提示音
+
+  const cdEl=document.getElementById('countdownEl');
+  cdEl.style.opacity='1';
+  let sec=5;
+
+  const tick=setInterval(()=>{
+    cdEl.textContent=sec;
+    speak('countdown'); // 每秒一聲
+
+    if (sec===4) {
+      captureSnapshot('A');
+      setStatus('▸ 放鬆基準位已捕捉 ✓');
+    }
+    if (sec===3) {
+      const warn=STATE.mode==='aesthetic'?'請準備用力咬合！':'請準備輕輕咬合。';
+      setStatus(`▸ ${warn}`);
+    }
+    if (sec===2) {
+      speak('bite'); // 咬合指令三連音
+      setStatus('▸ 請維持咬合狀態...');
+    }
+
+    sec--;
+
+    if (sec===0) {
+      clearInterval(tick);
+      setTimeout(()=>{
+        flashScreen();
+        captureSnapshot('B');
+        cdEl.style.opacity='0';
+        finalizeScan();
+      },180);
+    }
+  },1000);
+}
+
+function finalizeScan() {
+  STATE.isScanning=false; syncButtons(false);
+  speak('done'); // 完成音效
+  setStatus('▸ 掃描完成 — 分析報告已生成');
+  generateDiagTags();
+}
+
+function syncButtons(scanning) {
+  ['btnStartMobile','btnStartTablet','btnStartDesktop'].forEach(id=>{
+    const el=document.getElementById(id); if(!el)return;
+    el.disabled=scanning||!STATE.isReady;
+    el.classList.toggle('scanning',scanning);
+    el.textContent=scanning?'掃描中...':'▸ 開始掃描';
+  });
+}
+
+// 截圖（與 video 鏡射一致）
+function captureSnapshot(label) {
+  const video=document.getElementById('videoEl');
+  const c=document.createElement('canvas');
+  c.width=video.videoWidth||640; c.height=video.videoHeight||480;
+  const ctx=c.getContext('2d');
+  ctx.translate(c.width,0); ctx.scale(-1,1);
+  ctx.drawImage(video,0,0);
+  const url=c.toDataURL('image/jpeg',0.88);
+  const ids=label==='A'?['snapA_t','snapA_d']:['snapB_t','snapB_d'];
+  ids.forEach(id=>{ const box=document.getElementById(id); if(box) box.innerHTML=`<img src="${url}" alt="Capture ${label}">`; });
+}
+
+function flashScreen() {
+  const el=document.getElementById('flashEl');
+  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+}
+
+// AI 診斷標籤
+function generateDiagTags() {
+  const m=parseFloat(document.getElementById('valMasseter').textContent)||0;
+  const b=parseFloat(document.getElementById('valBrow').textContent)||0;
+  const s=parseFloat(document.getElementById('valSym').textContent)||0;
+  const tags=[];
+  if      (m>70) tags.push({lv:'critical',txt:'🔴 雙側咬肌高張力，建議評估夜間磨牙風險'});
+  else if (m>45) tags.push({lv:'high',    txt:'🟠 咬肌張力偏高，常見於壓力族群或 TMD 前期'});
+  else if (m>25) tags.push({lv:'mid',     txt:'🟡 咬肌中等張力，建議定期追蹤'});
+  else           tags.push({lv:'low',     txt:'🟢 咬肌處於放鬆狀態，基準良好'});
+  if      (b>60) tags.push({lv:'critical',txt:'🔴 眉間張力極高，顳肌代償明顯'});
+  else if (b>40) tags.push({lv:'high',    txt:'🟠 眉間持續收縮，建議諮詢肉毒評估'});
+  else if (b>20) tags.push({lv:'mid',     txt:'🟡 輕度眉間張力，注意壓力管理'});
+  if (s>15) tags.push({lv:'high',txt:'🟠 顏面不對稱 >5%，建議評估頸椎姿勢'});
+  const desk=document.getElementById('diagTagsDesktop');
+  if (desk) {
+    desk.innerHTML='';
+    tags.forEach((t,i)=>{
+      const el=document.createElement('div');
+      el.className=`diag-tag ${t.lv}`; el.textContent=t.txt;
+      desk.appendChild(el);
+      setTimeout(()=>el.classList.add('show'),i*200);
+    });
+  }
+}
+
+// 模式切換
+function setMode(mode) {
+  STATE.mode=mode;
+  document.getElementById('modeAesthetic').classList.toggle('active',mode==='aesthetic');
+  document.getElementById('modeTMD').classList.toggle('active',mode==='tmd');
+  const txt=mode==='aesthetic'?'醫美模式 — 請用力咬合至峰值':'TMD 模式 — 請輕輕咬合至牙齒接觸';
+  const cls=mode==='aesthetic'?'aesthetic':'tmd';
+  ['modeBadgeDesktop','modeBadgeTablet'].forEach(id=>{ const el=document.getElementById(id); if(el){el.className=`mode-badge ${cls}`;el.textContent=txt;} });
+  const mb=document.getElementById('modeBadgeMobile');
+  if(mb){mb.className=`mode-badge ${cls}`;mb.textContent=mode==='aesthetic'?'醫美':'TMD';}
+}
+
+// ── 語音系統 v1.7 ─────────────────────────────────────────
+// 根本問題：本機 file:// 開啟時 Chrome speechSynthesis 受限
+// 解決方案：完全改用 AudioContext 音調序列作為提示音
+//           不再依賴 speechSynthesis，保證任何環境都有聲音
+// 音調設計：
+//   穩定完成 → 上升雙音（do-mi）
+//   開始倒數 → 單音提示
+//   咬合指令 → 快速三連音（緊迫感）
+//   完成     → 下降雙音（結束感）
+
+let _audioCtx = null;
+
+function _getAudioCtx() {
+  if (!_audioCtx) {
+    try {
+      _audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    } catch(e) { console.warn('AudioContext not available'); }
+  }
+  return _audioCtx;
+}
+
+function _tone(freq, startTime, duration, vol=0.35, type='sine') {
+  const ctx = _getAudioCtx();
+  if (!ctx) return;
+  const osc  = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.type = type;
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0, startTime);
+  gain.gain.linearRampToValueAtTime(vol, startTime + 0.02);
+  gain.gain.setValueAtTime(vol, startTime + duration - 0.03);
+  gain.gain.linearRampToValueAtTime(0, startTime + duration);
+  osc.start(startTime);
+  osc.stop(startTime + duration);
+}
+
+// 各情境的音效
+const SFX = {
+  ready() {      // 穩定完成：do-mi 上升，告知可以開始
+    const ctx = _getAudioCtx(); if (!ctx) return;
+    const t = ctx.currentTime;
+    _tone(523, t,       0.15); // C5
+    _tone(659, t + 0.18, 0.2); // E5
+  },
+  countdown() { // 每秒倒數嗶聲
+    const ctx = _getAudioCtx(); if (!ctx) return;
+    _tone(440, ctx.currentTime, 0.1, 0.25);
+  },
+  bite() {      // 咬合指令：三連快音（緊迫）
+    const ctx = _getAudioCtx(); if (!ctx) return;
+    const t = ctx.currentTime;
+    _tone(880, t,       0.08, 0.4);
+    _tone(880, t + 0.1,  0.08, 0.4);
+    _tone(1047,t + 0.2,  0.15, 0.4);
+  },
+  done() {      // 完成：mi-do 下降，告知結束
+    const ctx = _getAudioCtx(); if (!ctx) return;
+    const t = ctx.currentTime;
+    _tone(659, t,       0.15); // E5
+    _tone(523, t + 0.18, 0.25); // C5
+  },
+};
+
+function onAudioUnlockClick() {
+  unlockSpeech();
+  SFX.ready();
+  const banner = document.getElementById('audioUnlockBanner');
+  if (banner) {
+    banner.innerHTML = '<span style="font-size:0.9rem;">✅</span><span style="font-family:\'Orbitron\',sans-serif;font-size:0.55rem;letter-spacing:1.5px;color:#00c853;">音效已啟用</span>';
+    banner.style.borderColor = 'rgba(0,200,83,0.6)';
+    setTimeout(() => { if (banner) banner.style.display = 'none'; }, 2000);
+  }
+}
+
+function unlockSpeech() {
+  if (STATE.speechUnlocked) return;
+  const ctx = _getAudioCtx();
+  if (ctx && ctx.state === 'suspended') ctx.resume();
+  if (ctx) _tone(1, ctx.currentTime, 0.01, 0.001);
+  STATE.speechUnlocked = true;
+  // 隱藏提示橫幅
+  const banner = document.getElementById('audioUnlockBanner');
+  if (banner) banner.style.display = 'none';
+}
+
+// speak() 觸發對應音效，每次都確保 AudioContext 已 resume
+function speak(key) {
+  const ctx = _getAudioCtx();
+  if (!ctx) return;
+  // 每次都嘗試 resume，解決 Chrome 自動暫停問題
+  if (ctx.state === 'suspended') {
+    ctx.resume().then(() => { if (SFX[key]) SFX[key](); });
+  } else {
+    if (SFX[key]) SFX[key]();
+  }
+}
+
+document.addEventListener('touchstart', unlockSpeech, { once: true });
+document.addEventListener('mousedown',  unlockSpeech, { once: true });
+
+// UI 更新
+function updateAllMetrics(masseter,brow,sym) {
+  setMetric('valMasseter','barMasseter',masseter);
+  setMetric('valBrow',    'barBrow',    brow);
+  setMetric('valSym',     'barSym',     sym);
+  setMM('mValMasseter','mBarMasseter',masseter);
+  setMM('mValBrow',    'mBarBrow',    brow);
+  setMM('mValSym',     'mBarSym',     sym);
+}
+function setMetric(vid,bid,val) {
+  const p=Math.round(val), v=document.getElementById(vid), b=document.getElementById(bid);
+  if(v) v.innerHTML=`${p}<span>%</span>`;
+  if(b) { b.style.width=`${p}%`; b.style.backgroundColor=tensionToColor(p); }
+}
+function setMM(vid,bid,val) {
+  const p=Math.round(val), v=document.getElementById(vid), b=document.getElementById(bid);
+  if(v) v.textContent=`${p}`;
+  if(b) { b.style.width=`${p}%`; b.style.backgroundColor=tensionToColor(p); }
+}
+function updateStability(pct) {
+  const bar=document.getElementById('stabilityBar'), txt=document.getElementById('stabilityPct');
+  if(bar){bar.style.width=`${pct}%`;bar.className='stab-bar'+(pct>85?' ready':'');}
+  if(txt) txt.textContent=`${Math.round(pct)}%`;
+}
+function setStatus(msg) { const el=document.getElementById('statusBar'); if(el) el.textContent=msg; }
+
+// MediaPipe 回呼
+function onResults(results) {
+  const canvas=document.getElementById('overlayCanvas'), video=document.getElementById('videoEl');
+  if (!results.multiFaceLandmarks?.length) {
+    setStatus('▸ 請將臉部移入畫面中央...');
+    updateStability(0); STATE.isReady=false; syncButtons(false); return;
+  }
+  const lm=results.multiFaceLandmarks[0]; STATE.lastLandmarks=lm;
+  const stability=StabilityMonitor.update(lm); updateStability(stability);
+
+  // v2.4：校準不等穩定度，只要偵測到臉就收集
+  // 原本要求穩定才校準，背景亮窗導致穩定度永遠0%，死鎖
+  AutoCalib.collect(getRawMasseterRatio(lm), getRawBrowRatio(lm));
+
+  const wasReady = STATE.isReady;
+  // 穩定門檻降至 40%（你的環境背景亮窗影響較大）
+  STATE.isReady = AutoCalib.done && stability > 40;
+
+  if (!STATE.isScanning) {
+    syncButtons(false);
+    if (STATE.isReady && !wasReady) {
+      setStatus('✓ 步驟3/3 臉部穩定！請按右側「開始掃描」按鈕 ▶');
+      speak('ready');
+    } else if (AutoCalib.done && !STATE.isReady) {
+      setStatus(`▸ 步驟2/3 穩定中... ${Math.round(stability)}%（需 >40%）請保持頭部靜止`);
+    }
+  }
+
+  const masseter=Smoother.push('masseter',calcMasseter(lm));
+  const brow    =Smoother.push('brow',    calcBrow(lm));
+  const sym     =Smoother.push('sym',     calcSym(lm));
+  updateAllMetrics(masseter,brow,sym);
+  canvas.width=video.videoWidth||640; canvas.height=video.videoHeight||480;
+  drawHeatmap(canvas,lm,{masseter,brow,sym});
+}
+
+// 相機初始化
+async function initCamera(faceMesh) {
+  const video=document.getElementById('videoEl');
+  const constraints=[
+    {video:{width:{ideal:1280},height:{ideal:720},facingMode:'user'}},
+    {video:{width:{ideal:640}, height:{ideal:480},facingMode:'user'}},
+    {video:{facingMode:'user'}},
+    {video:true},
+  ];
+  let stream=null;
+  for (const c of constraints) { try{stream=await navigator.mediaDevices.getUserMedia(c);break;}catch(e){continue;} }
+  if (!stream) { setStatus('✕ 無法存取相機，請確認瀏覽器權限'); return; }
+  video.srcObject=stream; await video.play();
+  setStatus('▸ 相機就緒，請面向鏡頭...');
+  const drawer=document.getElementById('mobile-drawer');
+  if(drawer) drawer.style.display=Device.isMobile?'block':'none';
+  let lastFrame=0;
+  const fpsInterval=Device.isMobile?1000/15:1000/30;
+  const camera=new Camera(video,{
+    onFrame:async()=>{
+      const now=performance.now();
+      if(now-lastFrame<fpsInterval) return;
+      lastFrame=now;
+      const canvas=document.getElementById('overlayCanvas');
+      canvas.width=video.videoWidth||640; canvas.height=video.videoHeight||480;
+      await faceMesh.send({image:video});
+    },
+    width:640, height:480,
+  });
+  camera.start();
+}
+
+async function init() {
+  setStatus('▸ 載入 MediaPipe Face Mesh...');
+  const faceMesh=new FaceMesh({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${f}`});
+  faceMesh.setOptions({maxNumFaces:1,refineLandmarks:true,minDetectionConfidence:0.7,minTrackingConfidence:0.5});
+  faceMesh.onResults(onResults);
+  await initCamera(faceMesh);
+}
+
+// 輔助函數
+function std(arr){const m=arr.reduce((a,b)=>a+b,0)/arr.length;return Math.sqrt(arr.reduce((a,b)=>a+(b-m)**2,0)/arr.length);}
+function avg(arr){return arr.reduce((a,b)=>a+b,0)/arr.length;}
+function lerp(a,b,t){return a+(b-a)*t;}
+function centroid(pts){return{x:pts.reduce((s,p)=>s+p.x,0)/pts.length,y:pts.reduce((s,p)=>s+p.y,0)/pts.length};}
+
+window.addEventListener('load',init);
+window.addEventListener('resize',()=>{
+  const drawer=document.getElementById('mobile-drawer');
+  if(drawer) drawer.style.display=Device.isMobile?'block':'none';
+});
+</script>
+</body>
+</html>

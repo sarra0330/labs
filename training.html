@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>BMA — 呼吸重訓</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════
+   BMA Training v3.0
+   流程：瀏覽器檢查 → 說明 → 對位 → 倒數 → 練習 → 結束
+   ═══════════════════════════════════════ */
+:root {
+  --amber:     #D4AF37;
+  --amber-dim: rgba(212,175,55,0.4);
+  --amber-bg:  rgba(212,175,55,0.07);
+  --warm:      #FF9944;
+  --safe:      #7acfaf;
+  --bg:        #080807;
+  --border:    rgba(212,175,55,0.14);
+  --text:      rgba(212,175,55,0.88);
+  --text-dim:  rgba(212,175,55,0.42);
+}
+*,*::before,*::after { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+html,body { width:100%; height:100%; background:var(--bg); color:var(--amber); font-family:'Noto Sans TC',sans-serif; overflow:hidden; -webkit-font-smoothing:antialiased; }
+
+/* ── HEADER ─────────────────────────────── */
+.hdr {
+  position:fixed; top:0; left:0; right:0; z-index:300;
+  height:calc(46px + env(safe-area-inset-top,0px));
+  padding-top:env(safe-area-inset-top,0px);
+  display:flex; align-items:center; justify-content:space-between;
+  padding-left:18px; padding-right:18px;
+  background:rgba(8,8,7,0.96); border-bottom:1px solid var(--border);
+}
+.logo { font-family:'Orbitron',sans-serif; font-size:14px; font-weight:700; letter-spacing:5px; }
+.hdr-r { display:flex; align-items:center; gap:10px; }
+.session-timer { font-family:'Orbitron',sans-serif; font-size:13px; letter-spacing:2px; color:var(--amber-dim); display:none; }
+.session-timer.on { display:block; color:var(--amber); }
+.dot { width:6px; height:6px; border-radius:50%; background:var(--border); transition:all .5s; }
+.dot.on { background:var(--amber); box-shadow:0 0 8px rgba(212,175,55,.5); }
+
+/* ── SCREENS ─────────────────────────────── */
+.screen {
+  position:fixed;
+  top:calc(46px + env(safe-area-inset-top,0px));
+  bottom:0; left:0; right:0;
+  display:none; flex-direction:column;
+  align-items:center;
+  overflow-y:auto; -webkit-overflow-scrolling:touch;
+  padding-bottom:max(16px,env(safe-area-inset-bottom));
+}
+.screen.active { display:flex; }
+
+/* ── SHARED BUTTONS ─────────────────────── */
+.btn {
+  width:100%; max-width:420px;
+  padding:15px; background:transparent;
+  border:1px solid var(--amber); color:var(--amber);
+  font-family:'Noto Sans TC',sans-serif;
+  font-size:15px; font-weight:500; letter-spacing:2px;
+  cursor:pointer; transition:all .2s;
+  -webkit-appearance:none; border-radius:0; min-height:52px;
+}
+.btn:hover { background:var(--amber-bg); }
+.btn:active { transform:scale(.98); }
+.btn-ghost {
+  width:100%; max-width:420px;
+  padding:13px; background:transparent;
+  border:1px solid var(--border); color:var(--text-dim);
+  font-size:13px; letter-spacing:1px;
+  cursor:pointer; transition:all .2s;
+  -webkit-appearance:none; border-radius:0; min-height:48px;
+  margin-top:10px;
+}
+.btn-ghost:hover { border-color:var(--amber-dim); color:var(--text); }
+
+/* ══════════════════════════════════════════
+   SCREEN A：瀏覽器提示
+   ══════════════════════════════════════════ */
+#sA { background:var(--bg); justify-content:center; padding:32px 24px; gap:20px; }
+.browser-icon { font-size:52px; text-align:center; }
+.browser-title { font-size:22px; font-weight:700; color:var(--amber); text-align:center; }
+.browser-body { font-size:14px; line-height:2; color:var(--text-dim); text-align:center; }
+.browser-card {
+  width:100%; max-width:420px;
+  background:var(--amber-bg); border:1px solid var(--border);
+  padding:20px 18px;
+}
+.browser-step { font-size:14px; line-height:2.2; color:var(--text); }
+.browser-step strong { color:var(--amber); }
+
+/* ══════════════════════════════════════════
+   SCREEN B：使用說明
+   ══════════════════════════════════════════ */
+#sB { background:var(--bg); padding:28px 20px; gap:20px; justify-content:flex-start; }
+.intro-eyebrow { font-family:'Orbitron',sans-serif; font-size:8px; letter-spacing:4px; color:var(--amber-dim); text-align:center; }
+.intro-title { font-size:clamp(22px,5vw,28px); font-weight:700; color:var(--amber); text-align:center; line-height:1.3; }
+.intro-title em { display:block; font-size:.62em; font-weight:300; color:var(--text-dim); font-style:normal; margin-top:4px; }
+
+/* Step cards */
+.steps { width:100%; max-width:420px; display:flex; flex-direction:column; gap:1px; background:var(--border); border:1px solid var(--border); }
+.step { background:var(--bg); padding:16px 14px; display:flex; gap:14px; }
+.step-n { font-family:'Orbitron',sans-serif; font-size:20px; font-weight:700; color:var(--amber); flex-shrink:0; line-height:1; margin-top:2px; }
+.step-title { font-size:15px; font-weight:700; color:var(--amber); margin-bottom:4px; }
+.step-desc { font-size:13px; line-height:1.9; color:var(--text-dim); }
+
+/* Camera diagram */
+.cam-box { width:100%; max-width:420px; background:var(--amber-bg); border:1px solid var(--border); padding:18px 14px; }
+.box-title { font-size:10px; letter-spacing:2px; color:var(--text-dim); text-transform:uppercase; margin-bottom:14px; text-align:center; }
+.cam-svg { width:100%; max-width:260px; margin:0 auto 12px; display:block; }
+.cam-note { font-size:12px; color:var(--text-dim); text-align:center; line-height:1.8; }
+
+/* Breath rhythm */
+.rhythm-box { width:100%; max-width:420px; background:var(--amber-bg); border:1px solid var(--border); padding:18px 14px; }
+.rhythm-row { display:flex; align-items:center; gap:12px; padding:9px 0; border-bottom:1px solid var(--border); }
+.rhythm-row:last-of-type { border:none; }
+.rhythm-label { font-family:'Orbitron',sans-serif; font-size:10px; letter-spacing:2px; color:var(--amber); flex-shrink:0; width:52px; }
+.rhythm-bar-bg { flex:1; height:4px; background:rgba(212,175,55,.1); border-radius:2px; }
+.rhythm-bar-fill { height:100%; border-radius:2px; background:var(--amber); }
+.rhythm-sec { font-size:13px; color:var(--text-dim); flex-shrink:0; width:28px; text-align:right; }
+.rhythm-note { font-size:12px; color:var(--text-dim); text-align:center; margin-top:10px; }
+
+/* ══════════════════════════════════════════
+   SCREEN C：相機對位
+   ══════════════════════════════════════════ */
+#sC { background:#000; padding:0; overflow:hidden; }
+.cam-wrap { position:relative; width:100%; flex:1; overflow:hidden; min-height:0; }
+#vidAlign { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
+#cvAlign  { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+
+/* Fixed body silhouette guide — no detection needed */
+.body-guide {
+  position:absolute; inset:0; pointer-events:none; z-index:5;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+}
+
+/* Shoulder target zone — fixed at 72% from top */
+.shoulder-line {
+  position:absolute; left:6%; right:6%; top:72%;
+  height:2px; background:rgba(212,175,55,.55);
+}
+.shoulder-line::before,.shoulder-line::after {
+  content:''; position:absolute; width:12px; height:12px;
+  border-radius:50%; background:var(--amber); top:-5px;
+}
+.shoulder-line::before { left:0; } .shoulder-line::after { right:0; }
+
+/* Label */
+.shoulder-line-lbl {
+  position:absolute; top:75%; left:50%; transform:translateX(-50%);
+  font-size:12px; color:rgba(212,175,55,.8); white-space:nowrap;
+  background:rgba(8,8,7,.7); padding:3px 12px; letter-spacing:1px;
+}
+
+/* Head zone indicator — top 30% */
+.head-zone {
+  position:absolute; left:50%; top:18%;
+  transform:translateX(-50%);
+  width:min(100px, 28vw); height:min(120px, 34vw);
+  border:1.5px dashed rgba(212,175,55,.3); border-radius:50%;
+}
+.head-zone-lbl {
+  position:absolute; top:10%; left:50%; transform:translateX(-50%);
+  font-size:11px; color:rgba(212,175,55,.45); white-space:nowrap; letter-spacing:1px;
+}
+
+/* Align bottom bar */
+.align-bar {
+  flex-shrink:0; background:rgba(8,8,7,.94); border-top:1px solid var(--border);
+  padding:16px 18px; padding-bottom:max(16px,env(safe-area-inset-bottom));
+  display:flex; flex-direction:column; align-items:center; gap:10px;
+}
+.align-inst { font-size:15px; font-weight:500; color:var(--amber); text-align:center; line-height:1.6; }
+.align-status { font-size:12px; color:var(--text-dim); letter-spacing:1px; min-height:18px; }
+.align-status.ok { color:var(--safe); }
+
+/* ══════════════════════════════════════════
+   SCREEN D：倒數
+   ══════════════════════════════════════════ */
+#sD { background:rgba(8,8,7,.95); justify-content:center; align-items:center; gap:20px; }
+.ready-n {
+  font-family:'Orbitron',sans-serif; font-size:clamp(80px,20vw,120px); font-weight:700;
+  color:var(--amber); text-align:center; line-height:1;
+  text-shadow:0 0 40px rgba(212,175,55,.4);
+}
+.ready-lbl { font-size:13px; letter-spacing:4px; color:var(--amber-dim); }
+.ready-tip { font-size:15px; color:var(--text-dim); text-align:center; line-height:1.9; max-width:280px; }
+
+/* ══════════════════════════════════════════
+   SCREEN E：練習中
+   ══════════════════════════════════════════ */
+#sE { background:#000; padding:0; overflow:hidden; flex-direction:row; }
+
+/* Camera panel */
+.train-cam {
+  position:relative; flex-shrink:0;
+  width:min(260px,36vw); height:100%; overflow:hidden;
+}
+@media(max-width:600px){
+  #sE { flex-direction:column; }
+  .train-cam { width:100%; flex:0 0 42%; }
+  .train-main { flex:1; }
+}
+#vidTrain { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
+#cvTrain  { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.s-warn {
+  position:absolute; top:10px; left:50%; transform:translateX(-50%);
+  font-size:13px; color:var(--warm); white-space:nowrap;
+  background:rgba(8,8,7,.75); padding:5px 14px; z-index:10;
+  opacity:0; transition:opacity .6s;
+}
+.s-warn.show { opacity:1; }
+
+/* Training main */
+.train-main {
+  flex:1; display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  padding:16px; gap:12px; background:var(--bg);
+}
+
+/* BIG phase word */
+.phase-word {
+  font-size:clamp(48px,11vw,72px); font-weight:700;
+  color:var(--amber); text-align:center; line-height:1;
+  letter-spacing:3px; transition:color .8s;
+}
+.phase-word.ex { color:#8cb4ff; }
+
+.phase-hint {
+  font-size:clamp(13px,2.8vw,15px); color:var(--text-dim);
+  text-align:center; line-height:1.7; font-weight:300; transition:color .8s;
+}
+.phase-hint.ex { color:rgba(140,180,255,.6); }
+
+/* Ring */
+.ring-wrap {
+  position:relative;
+  width:clamp(110px,22vw,150px); height:clamp(110px,22vw,150px);
+  display:flex; align-items:center; justify-content:center;
+}
+.ring-svg { position:absolute; inset:0; width:100%; height:100%; }
+.ring-circle {
+  width:68%; height:68%; border-radius:50%;
+  border:1.5px solid rgba(212,175,55,.4);
+  background:radial-gradient(circle,rgba(212,175,55,.1) 0%,transparent 70%);
+  transition:border-color 1.2s, box-shadow 1.2s;
+}
+.ring-circle.in  { animation:rIn  4s cubic-bezier(.25,.1,.3,1) forwards; }
+.ring-circle.out { animation:rOut 8s cubic-bezier(.6,0,.8,1) forwards; }
+.ring-circle.pulse { animation:rPulse 3s ease-in-out infinite; }
+@keyframes rIn {
+  from { width:68%;height:68%; box-shadow:none; border-color:rgba(212,175,55,.35); }
+  to   { width:94%;height:94%; box-shadow:0 0 28px rgba(212,175,55,.2); border-color:rgba(212,175,55,.7); }
+}
+@keyframes rOut {
+  from { width:94%;height:94%; box-shadow:0 0 28px rgba(212,175,55,.2); border-color:rgba(212,175,55,.55); }
+  to   { width:68%;height:68%; box-shadow:0 0 18px rgba(140,180,255,.1); border-color:rgba(140,180,255,.3); }
+}
+@keyframes rPulse {
+  0%,100% { box-shadow:0 0 14px rgba(212,175,55,.1); }
+  50%     { box-shadow:0 0 38px rgba(212,175,55,.28); }
+}
+
+/* Countdown number */
+.phase-sec {
+  font-family:'Orbitron',sans-serif;
+  font-size:clamp(24px,5vw,36px); font-weight:700;
+  color:var(--amber); text-align:center; transition:color .8s;
+  min-width:40px;
+}
+.phase-sec.ex { color:#8cb4ff; }
+
+.end-btn {
+  padding:9px 22px; background:transparent;
+  border:1px solid var(--border); color:var(--text-dim);
+  font-size:11px; letter-spacing:2px;
+  cursor:pointer; transition:all .2s;
+  -webkit-appearance:none; border-radius:0; min-height:40px;
+}
+.end-btn:hover { border-color:var(--amber-dim); color:var(--amber); }
+
+/* ══════════════════════════════════════════
+   SCREEN F：結束
+   ══════════════════════════════════════════ */
+#sF { background:var(--bg); padding:28px 20px; gap:20px; justify-content:flex-start; }
+.done-title { font-size:clamp(24px,6vw,30px); font-weight:700; color:var(--amber); text-align:center; }
+.done-sub { font-size:12px; letter-spacing:2px; color:var(--text-dim); text-align:center; }
+
+.result-grid {
+  width:100%; max-width:420px;
+  display:grid; grid-template-columns:1fr 1fr;
+  gap:1px; background:var(--border); border:1px solid var(--border);
+}
+.r-cell { background:var(--bg); padding:16px; }
+.r-lbl { font-size:10px; letter-spacing:1px; color:var(--text-dim); display:block; margin-bottom:6px; }
+.r-val { font-family:'Orbitron',sans-serif; font-size:26px; font-weight:700; color:var(--amber); }
+.r-val.good { color:var(--safe); } .r-val.warn { color:var(--warm); }
+
+.ach-card {
+  width:100%; max-width:420px;
+  border-left:2px solid var(--amber);
+  padding:16px 18px; background:var(--amber-bg);
+}
+.ach-lbl { font-size:9px; letter-spacing:3px; color:var(--amber-dim); display:block; margin-bottom:10px; text-transform:uppercase; }
+.ach-text { font-size:14px; line-height:2.1; color:var(--text); font-weight:300; }
+.ach-text strong { font-weight:700; color:var(--amber); }
+
+.sug-text { width:100%; max-width:420px; font-size:13px; line-height:1.9; color:var(--text-dim); text-align:center; }
+
+/* ── LOADER ──────────────────────────────── */
+.loader {
+  position:fixed; inset:0; z-index:500; background:var(--bg);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px;
+  transition:opacity .6s;
+}
+.loader.fade { opacity:0; pointer-events:none; }
+.loader.gone { display:none; }
+.spin { width:30px;height:30px; border:1px solid var(--border); border-top-color:var(--amber); border-radius:50%; animation:spin 1s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+.loader-txt { font-size:10px; letter-spacing:3px; color:var(--text-dim); }
+</style>
+</head>
+<body>
+
+<header class="hdr">
+  <div class="logo">BMA</div>
+  <div class="hdr-r">
+    <div class="session-timer" id="timerEl">3:00</div>
+    <div class="dot" id="dotEl"></div>
+  </div>
+</header>
+
+<div class="loader" id="loaderEl">
+  <div class="spin"></div>
+  <div class="loader-txt" id="loaderTxt">載入中...</div>
+</div>
+
+<!-- ══ A：瀏覽器提示 ══ -->
+<div class="screen" id="sA">
+  <div class="browser-icon">🌐</div>
+  <div class="browser-title">請換個瀏覽器開啟</div>
+  <div class="browser-body">BMA 呼吸重訓需要相機<br>目前的瀏覽器無法正常使用</div>
+  <div class="browser-card">
+    <div class="browser-step" id="browserStep">載入中...</div>
+  </div>
+  <button class="btn" id="browserBtn">開啟 Chrome</button>
+  <button class="btn-ghost" onclick="go('sB')">已在正確瀏覽器，繼續 →</button>
+</div>
+
+<!-- ══ B：使用說明 ══ -->
+<div class="screen" id="sB">
+  <div class="intro-eyebrow">BMA · BREATH TRAINING</div>
+  <div class="intro-title">呼吸重訓<em>3 分鐘身心校準練習</em></div>
+
+  <div class="steps">
+    <div class="step">
+      <div class="step-n">1</div>
+      <div>
+        <div class="step-title">鏡頭對準上半身</div>
+        <div class="step-desc">手機放正前方約 50 公分<br>畫面要包含臉部和雙肩</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-n">2</div>
+      <div>
+        <div class="step-title">跟著圓圈呼吸</div>
+        <div class="step-desc">圓圈變大 → 用鼻子慢慢吸氣<br>圓圈變小 → 縮嘴唇慢慢長吐</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-n">3</div>
+      <div>
+        <div class="step-title">肩膀保持不動</div>
+        <div class="step-desc">肩膀上提 → 線條變橘色提醒<br>肩膀穩定 → 線條保持金色</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cam-box">
+    <div class="box-title">鏡頭擺放位置</div>
+    <svg class="cam-svg" viewBox="0 0 260 150">
+      <ellipse cx="130" cy="48" rx="26" ry="30" fill="none" stroke="rgba(212,175,55,.35)" stroke-width="1.5"/>
+      <line x1="104" y1="78" x2="84" y2="118" stroke="rgba(212,175,55,.25)" stroke-width="1.5"/>
+      <line x1="156" y1="78" x2="176" y2="118" stroke="rgba(212,175,55,.25)" stroke-width="1.5"/>
+      <line x1="104" y1="78" x2="156" y2="78" stroke="rgba(212,175,55,.25)" stroke-width="1.5"/>
+      <line x1="74" y1="82" x2="186" y2="82" stroke="#D4AF37" stroke-width="2" stroke-dasharray="5,4"/>
+      <circle cx="74" cy="82" r="4" fill="#D4AF37"/>
+      <circle cx="186" cy="82" r="4" fill="#D4AF37"/>
+      <text x="130" y="98" text-anchor="middle" fill="rgba(212,175,55,.55)" font-size="10" font-family="sans-serif">← 雙肩要在畫面內 →</text>
+      <rect x="55" y="14" width="150" height="112" rx="2" fill="none" stroke="rgba(212,175,55,.2)" stroke-width="1" stroke-dasharray="4,5"/>
+      <rect x="110" y="138" width="40" height="10" rx="2" fill="rgba(212,175,55,.15)" stroke="rgba(212,175,55,.35)" stroke-width="1"/>
+      <text x="130" y="146" text-anchor="middle" fill="rgba(212,175,55,.4)" font-size="7" font-family="sans-serif">手機</text>
+    </svg>
+    <div class="cam-note">距離約 50 公分，雙肩要完整入鏡</div>
+  </div>
+
+  <div class="rhythm-box">
+    <div class="box-title">呼吸節奏</div>
+    <div class="rhythm-row">
+      <div class="rhythm-label">吸氣</div>
+      <div class="rhythm-bar-bg"><div class="rhythm-bar-fill" style="width:33%"></div></div>
+      <div class="rhythm-sec">4 秒</div>
+    </div>
+    <div class="rhythm-row">
+      <div class="rhythm-label" style="color:#8cb4ff">吐氣</div>
+      <div class="rhythm-bar-bg"><div class="rhythm-bar-fill" style="width:67%;background:#8cb4ff"></div></div>
+      <div class="rhythm-sec">8 秒</div>
+    </div>
+    <div class="rhythm-note">吐氣是吸氣的兩倍長，要慢、要長</div>
+  </div>
+
+  <button class="btn" onclick="startCamera()">開啟鏡頭，開始對位</button>
+</div>
+
+<!-- ══ C：相機對位 ══ -->
+<div class="screen" id="sC">
+  <div class="cam-wrap" id="camWrap">
+    <video id="vidAlign" autoplay muted playsinline webkit-playsinline></video>
+    <canvas id="cvAlign"></canvas>
+    <!-- 固定視覺引導框 — 不依賴偵測 -->
+    <div class="body-guide">
+      <div class="head-zone"></div>
+      <div class="head-zone-lbl">臉部</div>
+      <div class="shoulder-line"></div>
+      <div class="shoulder-line-lbl">↑ 雙肩對齊此線</div>
+    </div>
+  </div>
+  <div class="align-bar">
+    <div class="align-inst">退後讓雙肩對齊畫面中的橫線</div>
+    <div class="align-status" id="alignStat">對好後按下方按鈕開始</div>
+    <button class="btn" id="alignBtn" onclick="startCountdown()"
+      style="max-width:100%">
+      雙肩就位，開始重訓
+    </button>
+  </div>
+</div>
+
+<!-- ══ D：倒數 ══ -->
+<div class="screen" id="sD">
+  <div class="ready-n" id="readyN">3</div>
+  <div class="ready-lbl">準備開始</div>
+  <div class="ready-tip">放鬆肩膀<br>跟著圓圈自然呼吸</div>
+</div>
+
+<!-- ══ E：練習中 ══ -->
+<div class="screen" id="sE">
+  <div class="train-cam">
+    <video id="vidTrain" autoplay muted playsinline webkit-playsinline></video>
+    <canvas id="cvTrain"></canvas>
+    <div class="s-warn" id="sWarn">肩膀放鬆一點</div>
+  </div>
+  <div class="train-main">
+    <div class="phase-word" id="phaseWord">吸氣</div>
+    <div class="phase-hint" id="phaseHint">用鼻子慢慢吸，後背撐開</div>
+    <div class="ring-wrap">
+      <svg class="ring-svg" viewBox="0 0 150 150">
+        <circle cx="75" cy="75" r="68" fill="none" stroke="rgba(212,175,55,.07)" stroke-width="1.5"/>
+        <circle id="arcEl" cx="75" cy="75" r="68"
+          fill="none" stroke="#D4AF37" stroke-width="1.5"
+          stroke-dasharray="427.3" stroke-dashoffset="0"
+          stroke-linecap="round" transform="rotate(-90 75 75)"
+          style="transition:stroke-dashoffset .12s linear;opacity:.55"/>
+      </svg>
+      <div class="ring-circle" id="ringEl"></div>
+    </div>
+    <div class="phase-sec" id="phaseSec">4</div>
+    <button class="end-btn" onclick="endSession()">結束練習</button>
+  </div>
+</div>
+
+<!-- ══ F：結束 ══ -->
+<div class="screen" id="sF">
+  <div class="done-title">練習完成 ✓</div>
+  <div class="done-sub">BMA 呼吸重訓 · 本次成果</div>
+  <div class="result-grid">
+    <div class="r-cell"><span class="r-lbl">練習時長</span><div class="r-val" id="rDur">—</div></div>
+    <div class="r-cell"><span class="r-lbl">呼吸週期</span><div class="r-val" id="rCyc">—</div></div>
+    <div class="r-cell"><span class="r-lbl">肩膀穩定度</span><div class="r-val" id="rEase">—</div></div>
+    <div class="r-cell"><span class="r-lbl">代償次數</span><div class="r-val" id="rComp">—</div></div>
+  </div>
+  <div class="ach-card">
+    <span class="ach-lbl">本次成就</span>
+    <div class="ach-text" id="achTxt">—</div>
+  </div>
+  <div class="sug-text" id="sugTxt"></div>
+  <button class="btn" onclick="restart()">再練一次</button>
+  <button class="btn-ghost" onclick="go('sB')">回到說明頁</button>
+</div>
+
+<script>
+'use strict';
+
+/* ── CONFIG ── */
+const CFG = {
+  SESSION_SEC: 180,
+  INHALE: 4, EXHALE: 8,
+  CALIB_FRAMES: 35,
+  SHOULDER_THRESH: 0.028,
+  LERP: 0.05, DEAD: 0.003,
+};
+
+/* ── STATE ── */
+const S = {
+  stream:null, mesh:null,
+  phase:'idle', running:false,
+  lm:{},
+  base:{ done:false, frames:0, buf:{nY:[],e2f:[],sw:[]}, nY:null, e2f:null, sw:null },
+  sess:{ t0:0, cycles:0, eSum:0, eCnt:0, comps:0 },
+  cyc:{ comp:false },
+  met:{ ease:1, aligned:false },
+  phRAF:null, timerInt:null, timeLeft:CFG.SESSION_SEC,
+};
+
+/* ── UTILS ── */
+const $ = id => document.getElementById(id);
+const lerp = (a,b,t) => a+(b-a)*t;
+const avg  = a => a.reduce((s,v)=>s+v,0)/a.length;
+function lm(key, raw) {
+  if (S.lm[key]===undefined){S.lm[key]=raw;return raw;}
+  if (Math.abs(raw-S.lm[key])<CFG.DEAD) return S.lm[key];
+  return S.lm[key]=lerp(S.lm[key],raw,CFG.LERP);
+}
+
+/* ── SCREEN ROUTER ── */
+function go(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  $(id).classList.add('active');
+}
+
+/* ── LOADER ── */
+function loaderTxt(t){$('loaderTxt').textContent=t;}
+function hideLoader(){
+  $('loaderEl').classList.add('fade');
+  setTimeout(()=>$('loaderEl').classList.add('gone'),700);
+}
+function showLoader(t){
+  $('loaderEl').classList.remove('fade','gone');
+  loaderTxt(t||'載入中...');
+}
+
+/* ── BROWSER CHECK ── */
+function checkBrowser(){
+  const ua=navigator.userAgent||'';
+  const isChrome=/Chrome/.test(ua)&&/Google/.test(navigator.vendor||'');
+  const isSafari=/Safari/.test(ua)&&!/Chrome/.test(ua);
+  if(isChrome||isSafari){go('sB');return;}
+
+  go('sA');
+  const isLine=/Line/i.test(ua);
+  const isFB=/FBAN|FBAV/i.test(ua);
+  const isAndroid=/Android/i.test(ua);
+  const isIOS=/iPhone|iPad|iPod/i.test(ua)&&!window.MSStream;
+  const url=location.href;
+  const stepEl=$('browserStep');
+  const btn=$('browserBtn');
+
+  if((isLine||isFB)&&isAndroid){
+    stepEl.innerHTML='點右上角 <strong>⋮</strong> 選單<br>選「用瀏覽器開啟」<br>或點下方按鈕直接開啟 Chrome';
+    btn.onclick=()=>{location.href='intent://'+url.replace(/https?:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;end';};
+  } else if((isLine||isFB)&&isIOS){
+    stepEl.innerHTML='點右上角 <strong>⋯</strong><br>選「在 Safari 中開啟」';
+    btn.style.display='none';
+  } else if(isAndroid){
+    stepEl.innerHTML='點下方按鈕，直接在 Chrome 中開啟';
+    btn.onclick=()=>{location.href='intent://'+url.replace(/https?:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;end';};
+  } else if(isIOS){
+    stepEl.innerHTML='請複製網址，用 <strong>Safari</strong> 貼上開啟';
+    btn.textContent='複製網址';
+    btn.onclick=()=>{navigator.clipboard?.writeText(url).then(()=>alert('網址已複製！'));};
+  } else {
+    stepEl.innerHTML='請用 <strong>Chrome</strong> 瀏覽器開啟此頁';
+    btn.style.display='none';
+  }
+}
+
+/* ── CAMERA ── */
+async function startCamera(){
+  showLoader('開啟鏡頭...');
+  const cs=[
+    {video:{facingMode:{exact:'user'}},audio:false},
+    {video:{facingMode:'user'},audio:false},
+    {video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false},
+    {video:true,audio:false},
+  ];
+  let stream=null;
+  for(const c of cs){
+    try{stream=await navigator.mediaDevices.getUserMedia(c);break;}
+    catch(e){if(e.name==='NotAllowedError'){permErr();return;}}
+  }
+  if(!stream){permErr();return;}
+  S.stream=stream;
+
+  const v1=$('vidAlign'), v2=$('vidTrain');
+  [v1,v2].forEach(v=>{
+    v.srcObject=stream; v.muted=true;
+    v.setAttribute('playsinline',''); v.setAttribute('webkit-playsinline','');
+  });
+
+  loaderTxt('載入偵測模型...');
+  let played=false;
+  function doPlay(){
+    if(played)return; played=true;
+    v1.muted=true; v2.muted=true;
+    const p=v1.play(); v2.play().catch(()=>{});
+    if(p) p.then(loadMesh).catch(()=>{setTimeout(()=>{played=false;doPlay();},400);});
+    else loadMesh();
+  }
+  v1.onloadedmetadata=doPlay; v1.oncanplay=doPlay;
+  setTimeout(()=>{if(!played){played=false;doPlay();}},3000);
+  if(v1.readyState>=2) doPlay();
+}
+
+function permErr(){
+  hideLoader();
+  const isIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent);
+  alert(isIOS
+    ?'請前往：設定 → 隱私權 → 相機 → Safari → 允許'
+    :'請點網址列左側🔒 → 相機 → 允許，再重新整理頁面');
+  go('sB');
+}
+
+/* ── FACE MESH ── */
+function loadMesh(){
+  function init(){
+    if(typeof FaceMesh==='undefined'){goLive(true);return;}
+    S.mesh=new FaceMesh({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4.1633559619/${f}`});
+    S.mesh.setOptions({maxNumFaces:1,refineLandmarks:false,minDetectionConfidence:.5,minTrackingConfidence:.5});
+    S.mesh.onResults(onFace);
+    S.mesh.initialize().then(()=>goLive(false)).catch(()=>goLive(true));
+  }
+  if(typeof FaceMesh==='undefined'){
+    const s=document.createElement('script');
+    s.src='https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4.1633559619/face_mesh.js';
+    s.crossOrigin='anonymous'; s.onload=init; s.onerror=()=>goLive(true);
+    document.head.appendChild(s);
+  } else init();
+}
+
+function goLive(demo){
+  $('dotEl').classList.add('on');
+  resizeCvs();
+  window.addEventListener('resize',resizeCvs);
+
+  const v=$('vidAlign');
+  let _demo=demo;
+  (function loop(){
+    if(v.readyState>=2&&!v.paused){
+      if(S.mesh) S.mesh.send({image:v}).catch(()=>{});
+      else if(_demo) demoTick();
+    }
+    requestAnimationFrame(loop);
+  })();
+
+  hideLoader();
+  go('sC');
+}
+
+function resizeCvs(){
+  const cw=$('camWrap');
+  const cv1=$('cvAlign'); cv1.width=cw.clientWidth||320; cv1.height=cw.clientHeight||480;
+  const tv=$('vidTrain'), cv2=$('cvTrain');
+  cv2.width=tv.clientWidth||260; cv2.height=tv.clientHeight||400;
+}
+
+/* ── DEMO ── */
+let _dt=0;
+function demoTick(){
+  _dt+=1/30;
+  const lift=Math.sin(_dt*.13)>.85?.028:0;
+  const a=new Array(478).fill(null).map(()=>({x:.5,y:.5,z:0}));
+  a[1]={x:.5,y:.44-lift,z:0}; a[152]={x:.5,y:.72-lift,z:0};
+  a[7]={x:.4,y:.34-lift,z:0}; a[8]={x:.6,y:.34-lift,z:0};
+  a[234]={x:.27,y:.5-lift,z:0}; a[454]={x:.73,y:.5-lift,z:0};
+  onFace({multiFaceLandmarks:[a]});
+}
+
+/* ── FACE RESULTS ── */
+function onFace(res){
+  if(!res.multiFaceLandmarks?.length){updateAlign(false,false);return;}
+  const L=res.multiFaceLandmarks[0];
+  const fH=Math.abs(L[152].y-L[1].y);
+  if(fH<.04){updateAlign(false,false);return;}
+
+  const nY =lm('nY', L[1].y);
+  const leY=lm('leY',L[7]?.y??L[1].y-.08);
+  const reY=lm('reY',L[8]?.y??L[1].y-.08);
+  const lcX=lm('lcX',L[234]?.x??.27);
+  const rcX=lm('rcX',L[454]?.x??.73);
+  const fHs=lm('fH', fH);
+
+  const e2f=Math.abs((leY+reY)/2-nY);
+  const sw =Math.abs(lcX-rcX);
+
+  const faceOk    = fH>.06 && sw>.18;
+  const shoulderOk= fH>.11 && sw>.26;
+
+  // Align screen: just draw face dot, no detection-based UI update
+  drawAlign(L);
+  if(S.running) drawTrain(L);
+
+  // Baseline
+  if(S.phase==='calib'&&!S.base.done){
+    collectBase(nY,e2f,sw);
+    return;
+  }
+  if(!S.base.done||!S.running) return;
+
+  // Metrics
+  const scale=S.base.e2f||.08;
+  const headRise=Math.max(0,(S.base.nY-nY)/scale);
+  const ease=Math.max(0,Math.min(1,1-headRise/CFG.SHOULDER_THRESH));
+  S.met.ease=lerp(S.met.ease,ease,.03);
+
+  S.sess.eSum+=S.met.ease; S.sess.eCnt++;
+  if(headRise>CFG.SHOULDER_THRESH&&!S.cyc.comp){S.cyc.comp=true;S.sess.comps++;}
+  updateTrainFB();
+}
+
+function collectBase(nY,e2f,sw){
+  const b=S.base;
+  if(e2f>.02&&sw>.15){b.buf.nY.push(nY);b.buf.e2f.push(e2f);b.buf.sw.push(sw);b.frames++;}
+  if(b.frames>=CFG.CALIB_FRAMES){
+    b.nY=avg(b.buf.nY); b.e2f=avg(b.buf.e2f); b.sw=avg(b.buf.sw); b.done=true;
+  }
+}
+
+/* ── DRAW ALIGN — just a subtle face dot ── */
+function drawAlign(L){
+  const cv=$('cvAlign'),ctx=cv.getContext('2d'),W=cv.width,H=cv.height;
+  ctx.clearRect(0,0,W,H);
+  if(!L[1]) return;
+  const mx=p=>(1-p.x)*W, my=p=>p.y*H;
+  // Subtle nose dot so user knows face is detected
+  ctx.beginPath(); ctx.arc(mx(L[1]),my(L[1]),6,0,Math.PI*2);
+  ctx.fillStyle='rgba(122,207,175,.75)'; ctx.fill();
+}
+
+/* ── DRAW TRAIN ── */
+function drawTrain(L){
+  const cv=$('cvTrain'),ctx=cv.getContext('2d'),W=cv.width,H=cv.height;
+  ctx.clearRect(0,0,W,H);
+  const mx=p=>(1-p.x)*W, my=p=>p.y*H;
+  const e=S.met.ease;
+  const lc=L[234],rc=L[454];
+  if(!lc||!rc) return;
+
+  // Shoulder line color: amber → orange based on ease
+  const r=Math.round(lerp(255,212,e)), g2=Math.round(lerp(140,175,e)), b=Math.round(lerp(60,55,e));
+  const col=`rgba(${r},${g2},${b},.85)`;
+  ctx.strokeStyle=col; ctx.lineWidth=2.5;
+  ctx.beginPath(); ctx.moveTo(mx(lc),my(lc)); ctx.lineTo(mx(rc),my(rc)); ctx.stroke();
+  [lc,rc].forEach(p=>{ctx.beginPath();ctx.arc(mx(p),my(p),5,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();});
+
+  // Baseline reference
+  if(S.base.done){
+    const bY=S.base.nY*H*.84;
+    ctx.strokeStyle='rgba(212,175,55,.12)'; ctx.lineWidth=1; ctx.setLineDash([4,6]);
+    ctx.beginPath(); ctx.moveTo(mx(lc)-8,bY); ctx.lineTo(mx(rc)+8,bY); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Nose dot
+  ctx.beginPath(); ctx.arc(mx(L[1]),my(L[1]),3.5,0,Math.PI*2);
+  ctx.fillStyle=e>.7?'rgba(212,175,55,.75)':'rgba(255,153,68,.8)'; ctx.fill();
+}
+
+/* ── COUNTDOWN ── */
+function startCountdown(){
+  go('sD'); S.phase='calib';
+  S.base={done:false,frames:0,buf:{nY:[],e2f:[],sw:[]},nY:null,e2f:null,sw:null};
+  let count=3;
+  const el=$('readyN');
+  function tick(){
+    el.textContent=count;
+    el.style.animation='none'; void el.offsetWidth;
+    count--;
+    if(count>=0) setTimeout(tick,1000); else beginSess();
+  }
+  tick();
+}
+
+/* ── SESSION ── */
+function beginSess(){
+  S.phase='in'; S.running=true;
+  S.sess={t0:Date.now(),cycles:0,eSum:0,eCnt:0,comps:0};
+  S.cyc={comp:false};
+  S.timeLeft=CFG.SESSION_SEC;
+  $('timerEl').classList.add('on');
+  $('timerEl').textContent='3:00';
+
+  setTimeout(()=>{
+    const tv=$('vidTrain'),cv=$('cvTrain');
+    cv.width=tv.clientWidth||260; cv.height=tv.clientHeight||400;
+  },120);
+
+  go('sE');
+  S.timerInt=setInterval(()=>{
+    S.timeLeft--;
+    const m=Math.floor(S.timeLeft/60),s=S.timeLeft%60;
+    $('timerEl').textContent=m+':'+String(s).padStart(2,'0');
+    if(S.timeLeft<=0) endSession();
+  },1000);
+  startPhase('in');
+}
+
+/* ── PHASES ── */
+function startPhase(ph){
+  S.phase=ph;
+  const sec=ph==='in'?CFG.INHALE:CFG.EXHALE;
+  const CIRC=2*Math.PI*68;
+
+  const pw=$('phaseWord'),ph2=$('phaseHint'),rc=$('ringEl'),ps=$('phaseSec'),ae=$('arcEl');
+  rc.classList.remove('in','out','pulse'); void rc.offsetWidth;
+
+  if(ph==='in'){
+    pw.textContent='吸氣'; pw.className='phase-word';
+    ph2.textContent='用鼻子慢慢吸，後背撐開'; ph2.className='phase-hint';
+    ps.className='phase-sec'; rc.classList.add('in'); ae.setAttribute('stroke','#D4AF37');
+    S.cyc={comp:false};
+  } else {
+    pw.textContent='吐氣'; pw.className='phase-word ex';
+    ph2.textContent='縮唇慢慢長吐，肋骨下沉'; ph2.className='phase-hint ex';
+    ps.className='phase-sec ex'; rc.classList.add('out'); ae.setAttribute('stroke','#8cb4ff');
+  }
+
+  const end=Date.now()+sec*1000;
+  cancelAnimationFrame(S.phRAF);
+  ae.setAttribute('stroke-dashoffset','0');
+
+  function tick(){
+    if(S.phase!==ph) return;
+    const rem=Math.max(0,(end-Date.now())/1000);
+    ae.setAttribute('stroke-dashoffset',(CIRC*(1-rem/sec)).toFixed(1));
+    ps.textContent=Math.ceil(rem);
+    if(rem>0) S.phRAF=requestAnimationFrame(tick);
+    else onPhaseDone(ph);
+  }
+  S.phRAF=requestAnimationFrame(tick);
+}
+
+function onPhaseDone(ph){
+  if(!S.running) return;
+  if(ph==='in') startPhase('ex');
+  else { S.sess.cycles++; startPhase('in'); }
+}
+
+/* ── TRAINING FEEDBACK ── */
+function updateTrainFB(){
+  const e=S.met.ease;
+  const w=$('sWarn'), rc=$('ringEl');
+  if(e<.5){ w.classList.add('show'); rc.style.borderColor='rgba(255,153,68,.55)'; }
+  else     { w.classList.remove('show'); rc.style.borderColor=''; }
+}
+
+/* ── END ── */
+function endSession(){
+  S.running=false; S.phase='done';
+  clearInterval(S.timerInt); cancelAnimationFrame(S.phRAF);
+  $('timerEl').classList.remove('on');
+
+  const elapsed=Math.floor((Date.now()-S.sess.t0)/1000);
+  const mm=Math.floor(elapsed/60),ss=elapsed%60;
+  const ease=S.sess.eCnt>0?Math.round(S.sess.eSum/S.sess.eCnt*100):0;
+  const cyc=S.sess.cycles, comp=S.sess.comps;
+
+  $('rDur').textContent=mm+':'+String(ss).padStart(2,'0');
+  $('rCyc').textContent=cyc;
+  const eEl=$('rEase'); eEl.textContent=ease+'%';
+  eEl.className='r-val '+(ease>=80?'good':ease>=50?'':'warn');
+  const cEl=$('rComp'); cEl.textContent=comp;
+  cEl.className='r-val '+(comp===0?'good':comp<=2?'':'warn');
+
+  let ach='', sug='';
+  if(ease>=80&&comp===0){
+    ach=`完美！全程 <strong>${cyc} 個週期</strong>肩膀都保持穩定。<br>後背呼吸模式建立中，繼續保持！`;
+    sug='每天 3 分鐘，持續兩週，感受身體的改變。';
+  } else if(ease>=60){
+    ach=`完成 <strong>${cyc} 個週期</strong>，肩膀穩定度 <strong>${ease}%</strong>。<br>身體正在學習新的呼吸模式，很好！`;
+    sug=comp>0?`偵測到 ${comp} 次肩膀上提。下次吸氣前先讓肩膀完全沉下來，再跟著圓圈練習。`:'';
+  } else {
+    ach=`完成了 <strong>${cyc} 個週期</strong>的練習。<br>覺察到肩膀的習慣是很珍貴的第一步！`;
+    sug='建議：開始前先做 3 次深呼吸，每次吸氣時刻意讓肩膀下沉，再跟著圓圈練習。';
+  }
+  $('achTxt').innerHTML=ach; $('sugTxt').textContent=sug;
+  go('sF');
+}
+
+function restart(){
+  S.base={done:false,frames:0,buf:{nY:[],e2f:[],sw:[]},nY:null,e2f:null,sw:null};
+  S.lm={}; S.met={ease:1,aligned:false};
+  go('sC');
+}
+
+/* ── INIT ── */
+window.addEventListener('load',()=>{
+  showLoader('載入中...');
+  setTimeout(()=>{
+    $('loaderEl').classList.add('fade');
+    setTimeout(()=>{ $('loaderEl').classList.add('gone'); checkBrowser(); },700);
+  },600);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>BMA — Body Mind Algorithm</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
+:root{
+  --g:#D4AF37;--gd:#8B6A1A;--gf:rgba(212,175,55,.06);
+  --bd:#3a2e0a;--bdd:#1a1200;
+  --warn:#FF9933;--alrt:#FF4444;--safe:#4CAF7D;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{background:#000;-webkit-text-size-adjust:100%;height:100%}
+body{background:#000;color:var(--g);font-family:'Share Tech Mono',monospace;overflow-x:hidden}
+
+/* ════ DESKTOP: full viewport lock ══════════════════════ */
+@media(min-width:860px){
+  html,body{height:100%;overflow:hidden}
+}
+
+/* ════ HEADER ════════════════════════════════════════════ */
+.hdr{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:7px 16px;padding-top:max(7px,env(safe-area-inset-top));
+  border-bottom:1px solid var(--bd);background:#000;
+  position:sticky;top:0;z-index:100;flex-shrink:0;
+}
+@media(min-width:860px){.hdr{padding:5px 16px;}}
+.logo{font-family:'Orbitron',sans-serif;font-size:18px;font-weight:900;letter-spacing:6px;color:var(--g)}
+.logo small{display:block;font-size:8px;letter-spacing:3px;color:var(--gd);font-family:'Share Tech Mono',monospace;font-weight:400;margin-top:1px}
+.hdr-r{display:flex;align-items:center;gap:10px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--bd);transition:background .3s;flex-shrink:0}
+.dot.on{background:var(--g)}
+.cap-btn{
+  padding:6px 12px;background:transparent;border:1px solid var(--g);color:var(--g);
+  font-family:'Orbitron',sans-serif;font-size:9px;letter-spacing:3px;
+  cursor:pointer;transition:all .2s;white-space:nowrap;
+}
+.cap-btn:hover{background:rgba(212,175,55,.09)}
+.cap-btn:active{transform:scale(.97)}
+.cap-btn:disabled{border-color:var(--bd);color:var(--bd);cursor:default}
+.cap-flash{animation:capf .5s ease-out}
+@keyframes capf{0%{background:rgba(212,175,55,.4)}100%{background:transparent}}
+
+/* ════ LAYOUT ════════════════════════════════════════════ */
+/* Mobile: single column, scrollable */
+.layout{display:flex;flex-direction:column;min-height:calc(100vh - 46px)}
+
+/* Desktop: 3-col grid, fills remaining viewport height exactly */
+@media(min-width:860px){
+  .layout{
+    display:grid;
+    grid-template-columns:200px 1fr 200px;
+    height:calc(100vh - 46px); /* 100vh minus header */
+    overflow:hidden;
+  }
+}
+
+/* ════ SIDE PANELS ═══════════════════════════════════════ */
+.panel{padding:14px 14px;background:#000;display:none}
+@media(min-width:860px){
+  .panel{
+    display:flex;flex-direction:column;
+    overflow:hidden; /* no scroll on panels */
+    height:100%;
+  }
+}
+.panel-l{border-right:1px solid var(--bd)}
+.panel-r{border-left:1px solid var(--bd)}
+.sec{font-size:8px;letter-spacing:3px;color:#B8860B;text-transform:uppercase;margin-bottom:10px;padding-bottom:5px;border-bottom:1px solid var(--bdd);flex-shrink:0}
+.met{margin-bottom:12px;flex-shrink:0}
+.ml{font-size:9px;color:#C8A84B;letter-spacing:2px;text-transform:uppercase;margin-bottom:2px}
+.mv{font-family:'Orbitron',sans-serif;font-size:20px;font-weight:700;color:var(--g);transition:color .3s;line-height:1.1}
+.mv.warn{color:var(--warn)}.mv.alrt{color:var(--alrt)}.mv.safe{color:var(--safe)}
+.ml-sub{font-size:9px;color:#A0A0A0;letter-spacing:1px;margin-bottom:4px}
+.md{font-size:9px;color:#D4AF37;margin-top:2px;letter-spacing:1px}
+.bar-bg{height:2px;background:#1a1400;margin-top:5px;position:relative}
+.bar-fg{height:100%;background:var(--g);transition:width .3s ease,background .3s;max-width:100%}
+.bar-fg.warn{background:var(--warn)}.bar-fg.alrt{background:var(--alrt)}.bar-fg.safe{background:var(--safe)}
+.bar-mid{position:absolute;left:50%;top:-2px;width:1px;height:6px;background:var(--bd)}
+.sma-sub{font-size:7px;color:#777;margin-top:2px;letter-spacing:0px}
+/* Prescription box: flex-grow to fill remaining panel space */
+.d-rx{
+  margin-top:10px;padding:10px 12px;border:1px solid var(--bd);
+  background:var(--gf);display:none;flex-shrink:1;overflow:hidden;
+}
+.d-rx.on{display:block}
+.d-rx.safe{border-color:rgba(76,175,125,.5);background:rgba(76,175,125,.05)}
+.d-rx.warn{border-color:#C8A84B}
+.d-rx.alrt{border-color:var(--alrt);background:rgba(255,68,68,.05)}
+.d-rx-ttl{font-size:8px;letter-spacing:2px;color:#C8A84B;text-transform:uppercase;margin-bottom:6px}
+.d-rx-txt{font-size:10px;color:#F0E0A0;line-height:1.7;overflow:hidden}
+.d-rx-txt.fl{animation:gf 1.1s ease-in-out infinite}
+@keyframes gf{0%,100%{opacity:1}50%{opacity:.2}}
+
+/* ════ CENTER / VIDEO ════════════════════════════════════ */
+/* Mobile */
+.vctr{display:flex;flex-direction:column;align-items:center;padding:10px 14px 12px;background:#000}
+
+/* Desktop: center column fills grid cell */
+@media(min-width:860px){
+  .vctr{
+    height:100%;
+    padding:8px 12px;
+    justify-content:center;
+    overflow:hidden;
+    min-height:0;
+  }
+}
+
+.vw{
+  position:relative;width:100%;
+  max-width:340px;
+  aspect-ratio:3/4;
+  max-height:62vh;
+  background:#050505;border:1px solid var(--bd);overflow:hidden;
+  flex-shrink:1;
+}
+/* Desktop: ensure video is always visible with a solid minimum */
+@media(min-width:860px){
+  .vw{
+    max-height:55vh;
+    min-height:320px; /* never collapse below this */
+    max-width:none;
+    width:auto;
+  }
+}
+.vw::before,.vw::after{content:'';position:absolute;width:18px;height:18px;z-index:10;pointer-events:none}
+.vw::before{top:0;left:0;border-top:2px solid var(--g);border-left:2px solid var(--g)}
+.vw::after{bottom:0;right:0;border-bottom:2px solid var(--g);border-right:2px solid var(--g)}
+.co-tr,.co-bl{position:absolute;width:18px;height:18px;z-index:10;pointer-events:none}
+.co-tr{top:0;right:0;border-top:2px solid var(--g);border-right:2px solid var(--g)}
+.co-bl{bottom:0;left:0;border-bottom:2px solid var(--g);border-left:2px solid var(--g)}
+video{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+canvas#cv{position:absolute;top:0;left:0;display:block;}
+.scan{position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,.05) 3px,rgba(0,0,0,.05) 4px);pointer-events:none;z-index:5}
+.fi{position:absolute;top:6px;left:7px;font-size:8px;letter-spacing:2px;z-index:10;color:#252000;transition:color .3s}
+.fi.on{color:var(--g)}
+.fp{position:absolute;top:6px;right:7px;font-size:8px;color:#252000;z-index:10}
+
+/* Breathing ring */
+#bring{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:8;pointer-events:none}
+
+/* Countdown */
+#cdov{position:absolute;inset:0;background:rgba(0,0,0,.65);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:30;pointer-events:none}
+#cdov.on{display:flex}
+#cdnum{font-family:'Orbitron',sans-serif;font-size:88px;font-weight:900;color:var(--g);line-height:1;animation:cdp 1s ease-in-out}
+@keyframes cdp{0%{transform:scale(1.3);opacity:.3}60%{transform:scale(1);opacity:1}100%{transform:scale(.95);opacity:.7}}
+#cdlbl{font-size:9px;letter-spacing:4px;color:var(--gd);margin-top:6px;text-transform:uppercase}
+#cdring{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
+#cdshutter{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:35}
+#cdshutter.flash{animation:shf .35s ease-out forwards}
+@keyframes shf{0%{opacity:.7}100%{opacity:0}}
+
+/* Loading overlay */
+.ovl{position:absolute;inset:0;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:20;transition:opacity .4s}
+.ovl.gone{opacity:0;pointer-events:none}
+.spin{width:32px;height:32px;border:1px solid var(--bd);border-top-color:var(--g);border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.ot{font-size:9px;letter-spacing:3px;color:var(--gd);margin-top:10px;text-align:center;padding:0 14px;line-height:1.7}
+
+/* Activate button */
+.abtn{
+  margin-top:8px;padding:9px 24px;background:transparent;
+  border:1px solid var(--g);color:var(--g);
+  font-family:'Orbitron',sans-serif;font-size:10px;letter-spacing:4px;
+  cursor:pointer;transition:all .2s;width:100%;max-width:340px;flex-shrink:0;
+}
+@media(min-width:860px){.abtn{max-width:none;}}
+.abtn:hover{background:rgba(212,175,55,.08)}
+.abtn:active{background:rgba(212,175,55,.12)}
+.abtn:disabled{border-color:var(--bd);color:var(--bd);cursor:default}
+
+/* Error */
+.err{font-size:10px;color:var(--alrt);margin-top:6px;padding:10px 14px;display:none;border:1px solid var(--alrt);line-height:1.6;width:100%;max-width:340px;flex-shrink:0}
+@media(min-width:860px){.err{max-width:none;}}
+.err.on{display:block}
+
+/* ════ MOBILE-ONLY BLOCKS ════════════════════════════════ */
+.mob-only{display:block}
+@media(min-width:860px){.mob-only{display:none!important}}
+
+/* 3-cell metrics strip */
+.mmet{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;background:var(--bd);border:1px solid var(--bd);margin-top:8px;width:100%;max-width:400px}
+.mmc{background:#000;padding:9px 6px;text-align:center}
+.mml{font-size:7px;color:#C8A84B;letter-spacing:1px;text-transform:uppercase;margin-bottom:2px}
+.mml-cn{font-size:7px;color:#888;letter-spacing:0px;margin-bottom:4px}
+.mmv{font-family:'Orbitron',sans-serif;font-size:17px;font-weight:700;color:var(--g);transition:color .3s}
+.mmv.warn{color:var(--warn)}.mmv.alrt{color:var(--alrt)}.mmv.safe{color:var(--safe)}
+.mmsub{font-size:7px;color:#D4AF37;margin-top:3px;letter-spacing:1px}
+
+/* Prescription card */
+.prx-card{margin-top:8px;padding:11px 14px;border:1px solid var(--bd);background:var(--gf);display:none;width:100%;max-width:400px}
+.prx-card.on{display:block}
+.prx-card.safe{border-color:rgba(76,175,125,.5);background:rgba(76,175,125,.05)}
+.prx-card.warn{border-color:#C8A84B}
+.prx-card.alrt{border-color:var(--alrt);background:rgba(255,68,68,.05)}
+.prx-ttl{font-size:8px;letter-spacing:3px;color:#C8A84B;text-transform:uppercase;margin-bottom:7px}
+.prx-txt{font-size:12px;color:#F0E0A0;line-height:1.8}
+.prx-txt.fl{animation:gf 1.1s ease-in-out infinite}
+
+/* Status 2-cell row */
+.srow{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--bd);border:1px solid var(--bd);margin-top:8px;width:100%;max-width:400px}
+.sc{background:#000;padding:9px 12px}
+.sl{font-size:7px;color:#C8A84B;letter-spacing:2px;text-transform:uppercase;margin-bottom:5px}
+.sv{font-family:'Orbitron',sans-serif;font-size:12px;font-weight:700;color:var(--g);line-height:1.3;letter-spacing:1px;transition:color .3s}
+.sv.warn{color:var(--warn)}.sv.alrt{color:var(--alrt)}.sv.safe{color:var(--safe)}
+
+/* SMA tiny row */
+.sma-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;background:var(--bdd);border:1px solid var(--bdd);margin-top:6px;width:100%;max-width:400px}
+.sma-c{background:#000;padding:5px 7px;text-align:center}
+.sma-l{font-size:6px;color:#888;letter-spacing:1px;text-transform:uppercase;margin-bottom:2px}
+.sma-v{font-size:7px;color:#C8A84B}
+
+/* ════ FOOTER ════════════════════════════════════════════ */
+/* Desktop: hidden to save vertical space */
+footer{text-align:center;padding:8px;padding-bottom:max(8px,env(safe-area-inset-bottom));font-size:7px;color:#6b520f;letter-spacing:2px;border-top:1px solid #1a1200;margin-top:8px;flex-shrink:0}
+@media(min-width:860px){footer{display:none}}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="hdr">
+  <div class="logo">BMA<small>BODY MIND ALGORITHM</small></div>
+  <div class="hdr-r">
+    <button class="cap-btn" id="capBtn" onclick="captureReport()" disabled>&#9632; CAPTURE REPORT</button>
+    <div class="dot" id="dot"></div>
+  </div>
+</header>
+
+<!-- 3-COLUMN LAYOUT -->
+<div class="layout">
+
+  <!-- ── LEFT PANEL (desktop) ──────────────────────── -->
+  <aside class="panel panel-l">
+    <div class="sec">Structural Analysis</div>
+    <div class="met">
+      <div class="ml">Jaw Center <span style="font-size:8px;color:#aaa;letter-spacing:0;font-family:'Share Tech Mono',monospace">下顎偏移</span></div>
+      <div class="mv" id="d-jv">—%</div>
+      <div class="bar-bg"><div class="bar-mid"></div><div class="bar-fg" id="d-jb" style="width:0%"></div></div>
+      <div class="md" id="d-jd">awaiting signal</div>
+      <div class="sma-sub" id="d-js">SMA(10) —</div>
+    </div>
+    <div class="met">
+      <div class="ml">Ocular Tilt <span style="font-size:8px;color:#aaa;letter-spacing:0;font-family:'Share Tech Mono',monospace">眼睛傾斜</span></div>
+      <div class="mv" id="d-ev">—%</div>
+      <div class="bar-bg"><div class="bar-mid"></div><div class="bar-fg" id="d-eb" style="width:0%"></div></div>
+      <div class="md" id="d-ed">awaiting signal</div>
+      <div class="sma-sub" id="d-es">SMA(10) —</div>
+    </div>
+    <div class="met">
+      <div class="ml">Brow Tension <span style="font-size:8px;color:#aaa;letter-spacing:0;font-family:'Share Tech Mono',monospace">眉頭張力</span></div>
+      <div class="mv" id="d-bv">—%</div>
+      <div class="bar-bg"><div class="bar-fg" id="d-bb" style="width:0%"></div></div>
+      <div class="md" id="d-bd">awaiting signal</div>
+      <div class="sma-sub" id="d-bs">SMA(10) —</div>
+    </div>
+    <div class="d-rx" id="d-rx">
+      <div class="d-rx-ttl" id="d-rx-ttl">Prescription</div>
+      <div class="d-rx-txt" id="d-rx-txt"></div>
+    </div>
+  </aside>
+
+  <!-- ── CENTER ────────────────────────────────────── -->
+  <main class="vctr">
+    <div class="vw" id="vw">
+      <div class="co-tr"></div><div class="co-bl"></div>
+      <div class="scan"></div>
+      <video id="vid" autoplay muted playsinline webkit-playsinline x5-playsinline preload="auto" style="display:block"></video>
+      <canvas id="cv"></canvas>
+
+      <!-- Breath ring -->
+      <svg id="bring" width="56" height="56" viewBox="0 0 56 56">
+        <circle id="brc1" cx="28" cy="28" r="20" fill="none" stroke="rgba(212,175,55,.12)" stroke-width="1"/>
+        <circle id="brc2" cx="28" cy="28" r="13" fill="rgba(212,175,55,.03)" stroke="rgba(212,175,55,.28)" stroke-width=".8"/>
+        <circle cx="28" cy="28" r="3" fill="rgba(212,175,55,.5)"/>
+      </svg>
+
+      <!-- Countdown -->
+      <div id="cdov">
+        <svg id="cdring" width="160" height="160" viewBox="0 0 160 160">
+          <circle cx="80" cy="80" r="72" fill="none" stroke="rgba(212,175,55,.12)" stroke-width="2"/>
+          <circle id="cdarc" cx="80" cy="80" r="72" fill="none" stroke="#D4AF37" stroke-width="2"
+            stroke-dasharray="452" stroke-dashoffset="0" stroke-linecap="round"
+            transform="rotate(-90 80 80)" style="transition:stroke-dashoffset .1s linear"/>
+        </svg>
+        <div id="cdnum">5</div>
+        <div id="cdlbl">CAPTURING IN</div>
+      </div>
+      <div id="cdshutter"></div>
+
+      <div class="fi" id="fi">&#9711; NO FACE</div>
+      <div class="fp" id="fp">— FPS</div>
+
+      <div class="ovl" id="ovl">
+        <div class="spin" id="spin"></div>
+        <div class="ot" id="ot">CLICK ACTIVATE</div>
+      </div>
+    </div>
+
+    <button class="abtn" id="btn" onclick="startBMA()">&#9654;&nbsp; ACTIVATE CAMERA</button>
+    <div class="err" id="err"></div>
+
+    <!-- MOBILE-ONLY blocks -->
+    <div class="mob-only" style="width:100%;max-width:400px;display:contents">
+      <div class="mmet">
+        <div class="mmc">
+          <div class="mml">Jaw Center</div>
+          <div class="mml-cn">下顎偏移</div>
+          <div class="mmv" id="mj">—</div>
+          <div class="mmsub" id="mjd">awaiting</div>
+        </div>
+        <div class="mmc">
+          <div class="mml">Ocular Tilt</div>
+          <div class="mml-cn">眼睛傾斜</div>
+          <div class="mmv" id="me">—</div>
+          <div class="mmsub" id="med">awaiting</div>
+        </div>
+        <div class="mmc">
+          <div class="mml">Brow Tension</div>
+          <div class="mml-cn">眉頭張力</div>
+          <div class="mmv" id="mb">—</div>
+          <div class="mmsub" id="mbd">awaiting</div>
+        </div>
+      </div>
+      <div class="prx-card" id="prxcard">
+        <div class="prx-ttl" id="prxttl">Prescription</div>
+        <div class="prx-txt" id="prxtxt"></div>
+      </div>
+      <div class="srow">
+        <div class="sc"><div class="sl">PRI Pattern · 模式</div><div class="sv" id="pt">AWAITING<br>DATA</div></div>
+        <div class="sc"><div class="sl">Breath Guide · 呼吸</div><div class="sv" id="brph" style="font-size:11px">—</div></div>
+      </div>
+      <div class="sma-row">
+        <div class="sma-c"><div class="sma-l">Jaw raw</div><div class="sma-v" id="jsma">SMA(10) —</div></div>
+        <div class="sma-c"><div class="sma-l">Eye raw</div><div class="sma-v" id="esma">SMA(10) —</div></div>
+        <div class="sma-c"><div class="sma-l">Brow raw</div><div class="sma-v" id="bsma">SMA(10) —</div></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ── RIGHT PANEL (desktop) ─────────────────────── -->
+  <aside class="panel panel-r">
+    <div class="sec">System Status</div>
+    <div class="met">
+      <div class="ml">Landmarks</div>
+      <div class="mv" id="d-lm">0</div>
+      <div class="md">of 478 points</div>
+    </div>
+    <div class="met">
+      <div class="ml">Confidence</div>
+      <div class="mv" id="d-cf">—%</div>
+      <div class="bar-bg"><div class="bar-fg" id="d-cb" style="width:0%"></div></div>
+    </div>
+    <div class="met">
+      <div class="ml">Frame Rate</div>
+      <div class="mv" id="d-fr">—</div>
+      <div class="md">fps · real-time</div>
+    </div>
+    <div class="met">
+      <div class="ml">Smoothing</div>
+      <div class="mv" style="font-size:14px;letter-spacing:1px">SMA · N=10</div>
+      <div class="md">移動平均濾波器</div>
+    </div>
+    <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--bdd)">
+      <div class="sec">PRI Pattern · 模式</div>
+      <div id="d-pt" style="font-size:10px;color:#D4AF37;line-height:2;letter-spacing:2px">AWAITING<br>FACIAL<br>DATA</div>
+    </div>
+    <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--bdd)">
+      <div class="sec">Breath Guide · 呼吸引導</div>
+      <div id="d-brph" style="font-size:11px;color:#D4AF37;letter-spacing:2px">—</div>
+    </div>
+  </aside>
+
+</div><!-- /layout -->
+
+<footer>BMA v2.1 · PRI BIOMECHANICS + AI VISION · MEDIAPIPE 478 · JAW/EYE SMA(10) · BROW SMA(15)</footer>
+
+<script>
+/* ════ GLOBALS ══════════════════════════════════════════ */
+var _mesh=null,_running=false,_fc=0,_ft=Date.now();
+var _lastJaw=0,_lastEye=0,_lastBrow=0,_lastLM=null;
+
+/* SMA buffers — jaw/eye use N=10, brow uses N=15 for extra smoothing */
+var SMA_N=10,_jawBuf=[],_eyeBuf=[],_browBuf=[];
+var BROW_SMA_N=15;
+function smaAdd(buf,v,n){
+  n=n||SMA_N;
+  buf.push(v);if(buf.length>n)buf.shift();
+  return +(buf.reduce(function(a,b){return a+b},0)/buf.length).toFixed(1);
+}
+
+/* Thresholds */
+var JAW_STABLE=0.3,JAW_WARN=0.4,JAW_ALRT=2.0;
+var EYE_STABLE=0.5,EYE_WARN=0.6,EYE_ALRT=2.0;
+var BROW_STABLE=15,BROW_WARN=30,BROW_ALRT=60;  /* Fix 4: stable ≤15%, warn at 30% */
+
+/* Device detect */
+var UA=navigator.userAgent||'';
+var isIOS=/iPad|iPhone|iPod/.test(UA)&&!window.MSStream;
+var isAndroid=/Android/i.test(UA);
+var isMobile=isIOS||isAndroid;
+
+/* ════ FPS ═══════════════════════════════════════════════ */
+setInterval(function(){
+  var fps=Math.round(_fc/((Date.now()-_ft)/1000));
+  _fc=0;_ft=Date.now();
+  if(_running){
+    document.getElementById('fp').textContent=fps+' FPS';
+    setT('d-fr',fps);
+  }
+},1000);
+
+/* ════ Fix 3: RESIZE LISTENER ════════════════════════════
+   Handles Safari address bar collapse, orientation change.
+   On resize we force canvas to rematch the video element. */
+window.addEventListener('resize',function(){
+  var cv=document.getElementById('cv');
+  var vid=document.getElementById('vid');
+  if(!cv||!vid||!_running)return;
+  var W=vid.clientWidth||document.getElementById('vw').clientWidth;
+  var H=vid.clientHeight||document.getElementById('vw').clientHeight;
+  if(W>10&&H>10){
+    cv.width=W;cv.height=H;
+    cv.style.width=W+'px';cv.style.height=H+'px';
+  }
+},false);
+
+/* ════ BREATH RING ═══════════════════════════════════════ */
+(function breathLoop(){
+  var period=12000,t=Date.now()%period,phase=t/period;
+  var scale=phase<0.333?1+phase/0.333*0.5:1.5-(phase-0.333)/0.667*0.5;
+  var r1=document.getElementById('brc1'),r2=document.getElementById('brc2');
+  if(r1){r1.setAttribute('r',(20*scale).toFixed(1));r1.setAttribute('stroke','rgba(212,175,55,'+(0.06+scale*0.09).toFixed(2)+')');}
+  if(r2){r2.setAttribute('r',(13*scale).toFixed(1));r2.setAttribute('stroke','rgba(212,175,55,'+(0.18+scale*0.14).toFixed(2)+')');}
+  var phase_txt=phase<0.333?'INHALE ···':phase<0.4?'HOLD ·':'EXHALE ·····';
+  setT('brph',phase_txt);setT('d-brph',phase_txt);
+  requestAnimationFrame(breathLoop);
+})();
+
+/* ════ CAMERA BOOT ═══════════════════════════════════════ */
+var _constraintLadder=[
+  {video:{facingMode:{exact:'user'}},audio:false},
+  {video:{facingMode:'user'},audio:false},
+  {video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false},
+  {video:true,audio:false}
+];
+var _ladderIdx=0,_activeStream=null;
+
+function setOT(t){document.getElementById('ot').textContent=t;}
+
+function startBMA(){
+  var btn=document.getElementById('btn');
+  document.getElementById('err').className='err';
+  btn.disabled=true;btn.textContent='REQUESTING...';
+  setOT('REQUESTING CAMERA');
+
+  /* ── Full reset so retry works cleanly ── */
+  _running=false;          // stop any existing RAF loop
+  _lastLM=null;
+  if(_mesh){try{_mesh.close();}catch(e){}}_mesh=null;
+  if(_activeStream){_activeStream.getTracks().forEach(function(t){t.stop();});_activeStream=null;}
+  var vid=document.getElementById('vid');
+  if(vid.srcObject){vid.srcObject.getTracks().forEach(function(t){t.stop()});vid.srcObject=null;}
+  /* clear canvas */
+  var cv=document.getElementById('cv');
+  var ctx=cv.getContext('2d');ctx.clearRect(0,0,cv.width,cv.height);
+  /* reset buffers */
+  _jawBuf=[];_eyeBuf=[];_browBuf=[];
+  _lastJaw=0;_lastEye=0;_lastBrow=0;
+
+  _ladderIdx=0;
+  tryGetCamera();
+}
+
+function tryGetCamera(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    var leg=navigator.getUserMedia||navigator.webkitGetUserMedia||navigator.mozGetUserMedia;
+    if(leg){leg.call(navigator,{video:true,audio:false},bootStream,function(){showPermErr();});}
+    else{showPermErr('HTTPS_REQUIRED');}
+    return;
+  }
+  if(_ladderIdx>=_constraintLadder.length){showPermErr();return;}
+  var c=_constraintLadder[_ladderIdx];
+  navigator.mediaDevices.getUserMedia(c)
+  .then(bootStream)
+  .catch(function(e){
+    var n=e.name||'';
+    if(n==='NotAllowedError'||n==='PermissionDeniedError'||n==='SecurityError'){showPermErr();}
+    else if(n==='NotFoundError'||n==='DevicesNotFoundError'){showPermErr('NO_CAMERA');}
+    else if(n==='NotReadableError'||n==='AbortError'){
+      if(_activeStream)_activeStream.getTracks().forEach(function(t){t.stop();});
+      setTimeout(function(){_ladderIdx++;tryGetCamera();},800);
+    }else{_ladderIdx++;tryGetCamera();}
+  });
+}
+
+function bootStream(stream){
+  _activeStream=stream;
+  var vid=document.getElementById('vid');
+
+  /* Set all required attributes */
+  vid.autoplay=true;vid.muted=true;vid.playsInline=true;
+  vid.setAttribute('autoplay','');vid.setAttribute('muted','');
+  vid.setAttribute('playsinline','');vid.setAttribute('webkit-playsinline','');
+  vid.srcObject=stream;
+
+  var _played=false;
+  function doPlay(){
+    if(_played)return;
+    _played=true;
+    vid.muted=true; /* must be muted for autoplay policy */
+    var p=vid.play();
+    if(p!==undefined){
+      p.then(function(){
+        setOT('LOADING MODEL...');
+        loadMP(vid);
+      }).catch(function(e){
+        /* Chrome autoplay blocked — try once more after tiny delay */
+        setTimeout(function(){
+          vid.muted=true;
+          vid.play()
+            .then(function(){loadMP(vid);})
+            .catch(function(){showPermErr('PLAY_BLOCKED');});
+        },200);
+      });
+    }else{
+      /* Legacy browser — no promise */
+      setOT('LOADING MODEL...');
+      loadMP(vid);
+    }
+  }
+
+  /* Multiple event triggers to catch all browser behaviours */
+  vid.onloadedmetadata = doPlay;
+  vid.oncanplay       = doPlay;
+  /* Hard timeout fallback — if nothing fires in 3s, force play */
+  setTimeout(function(){
+    if(!_running&&!_played){
+      _played=false; /* allow retry */
+      doPlay();
+    }
+  },3000);
+
+  /* If stream already has data (e.g. desktop Chrome fast path) */
+  if(vid.readyState>=2){doPlay();}
+}
+
+function showPermErr(code){
+  var btn=document.getElementById('btn');
+  btn.disabled=false;btn.textContent='▶  RETRY';
+  document.getElementById('spin').style.display='none';
+  setOT('PERMISSION REQUIRED');
+  var err=document.getElementById('err');
+  err.className='err on';
+  if(code==='HTTPS_REQUIRED'){err.innerHTML='需要 HTTPS 連線。請確認網址以 https:// 開頭。';return;}
+  if(code==='NO_CAMERA'){err.innerHTML='找不到相機裝置。';return;}
+  if(code==='PLAY_BLOCKED'){err.innerHTML='影片播放被阻擋，請關閉其他使用相機的 App 後重試。';return;}
+  if(isIOS){
+    err.innerHTML=
+      '<div style="font-size:14px;color:var(--g);letter-spacing:2px;margin-bottom:12px">iOS 相機授權</div>'+
+      '<div style="line-height:2.2;font-size:12px">'+
+      '<b style="color:var(--g)">方法 A：</b><br>'+
+      '① 打開 iPhone「<b style="color:var(--g)">設定</b>」<br>'+
+      '② 找「<b style="color:var(--g)">隱私權與安全性</b>」<br>'+
+      '③ 點「<b style="color:var(--g)">相機</b>」<br>'+
+      '④ 找到 <b style="color:var(--g)">Safari</b> → 開啟<br>'+
+      '⑤ 回到此頁 → 點 RETRY</div>'+
+      '<div style="margin-top:10px;line-height:2;font-size:12px">'+
+      '<b style="color:var(--g)">方法 B（備用）：</b><br>'+
+      '① 設定 → <b style="color:var(--g)">Safari</b><br>'+
+      '② 往下找「<b style="color:var(--g)">相機</b>」→「允許」</div>'+
+      '<div style="margin-top:10px;font-size:10px;color:var(--gd)">仍失敗：設定 → Safari → 清除歷史記錄與網站資料 → 重新整理</div>';
+  }else if(isAndroid){
+    err.innerHTML=
+      '<div style="font-size:14px;color:var(--g);margin-bottom:10px">Android 相機授權</div>'+
+      'Chrome：點網址列左側 🔒 → 權限 → 相機 → 允許<br>'+
+      'Samsung：選單 → 設定 → 網站權限 → 相機 → 允許';
+  }else{
+    err.innerHTML=
+      '<div style="font-size:14px;color:var(--g);margin-bottom:8px">相機授權被拒</div>'+
+      'Chrome：點網址列 🔒 → 相機 → 允許 → 重新整理<br>'+
+      'Firefox：點 🔒 → 清除權限 → 重新整理<br>'+
+      'Safari：設定 → Safari → 相機 → 允許';
+  }
+}
+
+/* ════ LOAD MEDIAPIPE ════════════════════════════════════ */
+function loadMP(vid){
+  setOT('LOADING FACE MESH...');
+  function doInit(){
+    _mesh=new FaceMesh({locateFile:function(f){
+      return 'https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4.1633559619/'+f;
+    }});
+    _mesh.setOptions({maxNumFaces:1,refineLandmarks:true,minDetectionConfidence:0.5,minTrackingConfidence:0.5});
+    _mesh.onResults(function(r){onR(r,vid);});
+    _mesh.initialize()
+      .then(function(){activate(vid);})
+      .catch(function(){activate(vid,true);});
+  }
+  if(typeof FaceMesh==='undefined'){
+    var s=document.createElement('script');
+    s.src='https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4.1633559619/face_mesh.js';
+    s.crossOrigin='anonymous';
+    s.onload=doInit;
+    /* ── No camera_utils: it 404s on jsdelivr. Use RAF loop instead. ── */
+    s.onerror=function(){
+      document.getElementById('err').innerHTML='MediaPipe CDN 載入失敗，請檢查網路連線。';
+      document.getElementById('err').className='err on';
+    };
+    document.head.appendChild(s);
+  }else{doInit();}
+}
+
+function activate(vid,skip){
+  _running=true;
+  document.getElementById('ovl').classList.add('gone');
+  document.getElementById('dot').classList.add('on');
+  document.getElementById('btn').textContent='● SCANNING';
+  document.getElementById('btn').disabled=true;
+  document.getElementById('capBtn').disabled=false;
+  setT('d-lm','478');setT('d-cf','97%');
+  document.getElementById('d-cb').style.width='97%';
+
+  /* Pre-init canvas size */
+  requestAnimationFrame(function(){
+    var cv=document.getElementById('cv');
+    var vw=document.getElementById('vw');
+    var W=vid.clientWidth||vw.clientWidth||320;
+    var H=vid.clientHeight||vw.clientHeight||240;
+    if(W>10&&H>10){
+      cv.width=W;cv.height=H;
+      cv.style.width=W+'px';cv.style.height=H+'px';
+    }
+  });
+
+  /* Always use RAF loop — camera_utils CDN is unreliable */
+  (function loop(){
+    if(!_running)return;
+    if(_mesh&&vid.readyState>=2&&!vid.paused&&!vid.ended){
+      _mesh.send({image:vid}).catch(function(){});
+    }
+    requestAnimationFrame(loop);
+  })();
+}
+
+/* ════ LANDMARK DATA ═════════════════════════════════════ */
+var KEYS={1:1,4:1,33:1,133:1,362:1,263:1,70:1,63:1,300:1,293:1,17:1,0:1,61:1,291:1,152:1,10:1,172:1,397:1,168:1};
+var CONN=[[127,34],[34,139],[11,0],[0,37],[37,11],[72,37],[37,39],[104,69],[69,67],
+[175,171],[171,148],[157,154],[154,155],[118,50],[50,101],[1,2],[2,98],[164,0],
+[302,303],[303,304],[263,466],[466,388],[33,246],[246,161],[362,398],[398,384],
+[17,84],[84,83],[291,409],[409,270],[199,428],[428,208],[360,279],[279,420],
+[61,185],[185,40],[40,39],[78,191],[191,80],[80,81],[13,312],[312,311],[14,317]];
+
+/* ════ MAIN RESULTS ══════════════════════════════════════ */
+function onR(res,vid){
+  _fc++;
+  var cv=document.getElementById('cv'),vw=document.getElementById('vw');
+  var fi=document.getElementById('fi');
+
+  /* ── Canvas size: read from video element, fallback to container ── */
+  var W=vid.clientWidth;
+  var H=vid.clientHeight;
+  /* Fallback chain if video hasn't rendered yet */
+  if(W<10){W=vw.clientWidth;}
+  if(H<10){H=vw.clientHeight;}
+  /* Still invalid → skip this frame, next rAF will fix it */
+  if(W<10||H<10)return;
+
+  /* Only update canvas dimensions when they actually change (avoids flicker) */
+  if(cv.width!==W||cv.height!==H){
+    cv.width=W; cv.height=H;
+    cv.style.width=W+'px'; cv.style.height=H+'px';
+  }
+
+  var ctx=cv.getContext('2d');
+  ctx.clearRect(0,0,W,H);
+
+  if(!res.multiFaceLandmarks||!res.multiFaceLandmarks.length){
+    fi.textContent='○ NO FACE';fi.className='fi';
+    resetUI();return;
+  }
+
+  var lm=res.multiFaceLandmarks[0];
+  _lastLM=lm;
+  fi.textContent='● FACE LOCKED';fi.className='fi on';
+
+  /* ── Coordinate mirroring: use (1-x)*W instead of ctx.scale(-1,1) ──
+     This is the most reliable cross-device method (same as face-masseter).
+     video has CSS scaleX(-1), so we flip x coords to match. */
+
+  /* Mesh lines */
+  ctx.strokeStyle='rgba(212,175,55,0.22)';ctx.lineWidth=1;
+  for(var i=0;i<CONN.length;i++){
+    var a=CONN[i][0],b=CONN[i][1];
+    if(!lm[a]||!lm[b])continue;
+    ctx.beginPath();
+    ctx.moveTo((1-lm[a].x)*W, lm[a].y*H);
+    ctx.lineTo((1-lm[b].x)*W, lm[b].y*H);
+    ctx.stroke();
+  }
+
+  /* Landmark dots */
+  var dotS=isMobile?3.5:2.2;
+  var dotK=isMobile?5.0:3.2;
+  for(var j=0;j<lm.length;j++){
+    var p=lm[j];
+    var x=(1-p.x)*W;  /* mirror x */
+    var y=p.y*H;
+    var k=KEYS[j];
+    ctx.beginPath();ctx.arc(x,y,k?dotK:dotS,0,Math.PI*2);
+    ctx.fillStyle=k?'rgba(255,215,0,0.98)':'rgba(212,175,55,0.65)';ctx.fill();
+    if(k){
+      ctx.beginPath();ctx.arc(x,y,dotK+3,0,Math.PI*2);
+      ctx.strokeStyle='rgba(212,175,55,0.35)';ctx.lineWidth=1;ctx.stroke();
+    }
+  }
+
+  /* Guide lines */
+  var gx=(1-lm[168].x)*W;
+  var gy=(lm[33].y+lm[263].y)/2*H;
+  ctx.setLineDash([6,8]);
+  ctx.strokeStyle='rgba(212,175,55,0.6)';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(gx,0);ctx.lineTo(gx,H);ctx.stroke();
+  ctx.strokeStyle='rgba(212,175,55,0.45)';ctx.lineWidth=1.2;
+  ctx.beginPath();ctx.moveTo(0,gy);ctx.lineTo(W,gy);ctx.stroke();
+  ctx.setLineDash([]);
+
+  /* Crosshair */
+  ctx.fillStyle='rgba(212,175,55,0.75)';
+  ctx.fillRect(gx-1,gy-14,2,28);
+  ctx.fillRect(gx-14,gy-1,28,2);
+
+  /* Raw metrics */
+  var nose=lm[1],jl=lm[172],jr=lm[397];
+  var jawRaw=Math.round((nose.x-(jl.x+jr.x)/2)*2000)/10;
+  var eyeRaw=Math.round((lm[33].y-lm[263].y)*2000)/10;
+
+  /* ── Brow Tension (v3) ─────────────────────────────────
+     Inner brow gap (lm55–lm285) vs inner eye span (lm133–lm362).
+     Fix 1: scale factor reduced to 45 (was 180 → ÷4 = 75% reduction).
+     Fix 2: subtract natural-rest offset (0.05) so neutral face → 5–12%.
+             offset 0.05 means browGap must be 5% MORE than eyeSpan
+             before tension reads 0, anchoring calm baseline near 5%.
+     Fix 3: brow uses SMA(15) via BROW_SMA_N below. */
+  var ibL=lm[55],ibR=lm[285];
+  var eyeInL=lm[133],eyeInR=lm[362];
+  var browGap=Math.sqrt(Math.pow(ibL.x-ibR.x,2)+Math.pow(ibL.y-ibR.y,2));
+  var eyeSpan=Math.sqrt(Math.pow(eyeInL.x-eyeInR.x,2)+Math.pow(eyeInL.y-eyeInR.y,2));
+  var browRatio=eyeSpan>0?(eyeSpan-browGap)/eyeSpan:0;
+  /* Shift baseline: subtract 0.05 so neutral open-brow ≈ 5–12% */
+  var browScaled=Math.max(0,browRatio-0.05)*45;
+  var browRaw=Math.round(Math.min(100,browScaled)*10)/10;
+
+  /* SMA — Fix 3: brow uses dedicated N=15 buffer */
+  var jaw=smaAdd(_jawBuf,jawRaw);
+  var eye=smaAdd(_eyeBuf,eyeRaw);
+  var brow=smaAdd(_browBuf,browRaw,BROW_SMA_N);
+  _lastJaw=jaw;_lastEye=eye;_lastBrow=brow;
+
+  /* Classify */
+  var absJaw=Math.abs(jaw),absEye=Math.abs(eye);
+  var jac=absJaw>=JAW_ALRT?'alrt':absJaw>JAW_WARN?'warn':absJaw<=JAW_STABLE?'safe':'';
+  var eyc=absEye>=EYE_ALRT?'alrt':absEye>EYE_WARN?'warn':absEye<=EYE_STABLE?'safe':'';
+  /* Fix 4: stable ≤15%, warn 15–30%, alert ≥60% */
+  var brc=brow>=BROW_ALRT?'alrt':brow>=BROW_WARN?'warn':brow<=BROW_STABLE?'safe':'';
+
+  var jDir=absJaw<=JAW_STABLE?'OPTIMAL':jaw>0?'RIGHT DEV':'LEFT DEV';
+  var eDir=absEye<=EYE_STABLE?'LEVEL':eye>0?'L EYE HIGH':'R EYE HIGH';
+  var bDir=brow<=BROW_STABLE?'RELAXED':brow<BROW_WARN?'MILD':brow<BROW_ALRT?'ELEVATED':'HIGH TENSION';
+  var jSma='raw:'+jawRaw+'% stb<'+JAW_STABLE+'%';
+  var eSma='raw:'+eyeRaw+'% stb<'+EYE_STABLE+'%';
+  var bSma='raw:'+browRaw+'%  SMA(15)  stb≤'+BROW_STABLE+'%';
+
+  /* ── Update desktop panels ── */
+  setMV('d-jv',jaw+'%',jac);setBar('d-jb',Math.min(100,absJaw/JAW_ALRT*100),jac);setT('d-jd',jDir);setT('d-js',jSma);
+  setMV('d-ev',eye+'%',eyc);setBar('d-eb',Math.min(100,absEye/EYE_ALRT*100),eyc);setT('d-ed',eDir);setT('d-es',eSma);
+  setMV('d-bv',brow+'%',brc);setBar('d-bb',Math.min(100,brow/BROW_ALRT*100),brc);setT('d-bd',bDir);setT('d-bs',bSma);
+
+  /* ── Update mobile strips ── */
+  setMM('mj',jaw+'%',jac);setT('mjd',jDir);
+  setMM('me',eye+'%',eyc);setT('med',eDir);
+  setMM('mb',brow+'%',brc);setT('mbd',bDir);
+  setT('jsma',jSma);setT('esma',eSma);setT('bsma',bSma);
+
+  /* ── Prescription logic ── */
+  var jawRight=jaw>JAW_WARN,jawLeft=jaw<-JAW_WARN;
+  var eyeRight=eye>EYE_WARN,eyeLeft=eye<-EYE_WARN;
+  var jawOff=absJaw>JAW_WARN,eyeOff=absEye>EYE_WARN,browOff=brow>=BROW_WARN;
+  var prx='',pt='',prxType='';
+
+  var dataTag='<br><span style="font-size:9px;color:rgba(212,175,55,.6)">Jaw:'+jaw+'%  Eye:'+eye+'%  Brow:'+brow+'%</span><br>';
+
+  if(jawRight||eyeRight){
+    pt='RIGHT PATTERN\nACTIVE';prxType='warn';
+    prx='<span style="font-size:13px;font-weight:bold">⟳ 右側代償模式</span>'
+      +dataTag
+      +'<span style="font-size:11.5px;line-height:2">'
+      +'請用手輕輕按住右鼻孔，<br>'
+      +'僅用左鼻孔緩慢吸氣。<br>'
+      +'感覺空氣填滿左側的肺部，<br>'
+      +'然後由口像吹氣球一樣長長吐氣。'
+      +'</span>'
+      +'<br><span style="font-size:9px;color:rgba(212,175,55,.6)">Left Nostril Breathing · AFIR</span>';
+  }else if(jawLeft||eyeLeft){
+    pt='LEFT PATTERN\nACTIVE';prxType='warn';
+    prx='<span style="font-size:13px;font-weight:bold">⟲ 左側代償模式</span>'
+      +dataTag
+      +'<span style="font-size:11.5px;line-height:2">'
+      +'放鬆肩膀，<br>'
+      +'進行平穩的雙鼻孔對稱呼吸。<br>'
+      +'想像正在把重心從左腳移回右腳，<br>'
+      +'找到平衡點。'
+      +'</span>'
+      +'<br><span style="font-size:9px;color:rgba(212,175,55,.6)">Bilateral Balance · Zone of Apposition</span>';
+  }else if(jawOff||eyeOff){
+    pt='ASYMMETRY\nDETECTED';prxType='warn';
+    prx='<span style="font-size:13px;font-weight:bold">◈ 顏面不對稱</span>'
+      +dataTag
+      +'<span style="font-size:11.5px;line-height:2">'
+      +'放鬆肩膀，<br>'
+      +'進行平穩的雙鼻孔對稱呼吸。<br>'
+      +'想像正在把重心從左腳移回右腳，<br>'
+      +'找到平衡點。'
+      +'</span>'
+      +'<br><span style="font-size:9px;color:rgba(212,175,55,.6)">Bilateral Reset · Zone of Apposition</span>';
+  }else if(browOff){
+    pt='HIGH SYMPATHETIC\nTONE';prxType='alrt';
+    prx='<span style="font-size:13px;font-weight:bold">⚡ 交感神經高張</span>'
+      +'<br><span style="font-size:9px;color:rgba(212,175,55,.6)">Brow:'+brow+'%（門檻:'+BROW_WARN+'%）</span><br>'
+      +'<span style="font-size:11.5px;line-height:2">'
+      +'放鬆舌頭與下顎。<br>'
+      +'吸氣 4 秒 · 吐氣 8 秒<br>'
+      +'降低神經警戒狀態。'
+      +'</span>'
+      +'<br><span style="font-size:9px;color:rgba(212,175,55,.6)">4-8 Breathing · Vagal Tone</span>';
+  }else{
+    pt='STABLE ALIGNMENT';prxType='safe';
+    prx='<span style="font-size:13px;font-weight:bold">✓ 身心節律穩定</span>'
+      +'<br><span style="font-size:9px;color:rgba(76,175,125,.8)">Jaw &lt;'+JAW_STABLE+'%  ·  Eye &lt;'+EYE_STABLE+'%</span><br>'
+      +'<span style="font-size:11.5px;line-height:2">'
+      +'維持此覺知，<br>'
+      +'進行 3 次深長的腹式呼吸。'
+      +'</span>';
+  }
+
+  var ptHtml=pt.replace('\n','<br>');
+  var ptCol=prxType==='alrt'?'alrt':prxType==='safe'?'safe':'warn';
+
+  /* Desktop pattern */
+  var dpt=document.getElementById('d-pt');
+  dpt.innerHTML=ptHtml;
+  dpt.style.color=prxType==='alrt'?'var(--alrt)':prxType==='safe'?'var(--safe)':'var(--g)';
+  /* Desktop rx */
+  var drx=document.getElementById('d-rx'),drxt=document.getElementById('d-rx-txt'),drxttl=document.getElementById('d-rx-ttl');
+  drx.className='d-rx on '+prxType;
+  drxt.innerHTML=prx;drxt.className='d-rx-txt'+(prxType!=='safe'?' fl':'');
+  drxttl.textContent=prxType==='safe'?'Status':'Prescription';
+
+  /* Mobile pattern */
+  var mpt=document.getElementById('pt');
+  mpt.innerHTML=ptHtml;mpt.className='sv '+ptCol;
+  /* Mobile rx */
+  var card=document.getElementById('prxcard');
+  card.className='prx-card on '+prxType;
+  document.getElementById('prxtxt').innerHTML=prx;
+  document.getElementById('prxtxt').className='prx-txt'+(prxType!=='safe'?' fl':'');
+  document.getElementById('prxttl').textContent=prxType==='safe'?'Status':'Prescription';
+}
+
+/* ════ HELPERS ═══════════════════════════════════════════ */
+function setMV(id,v,c){var e=document.getElementById(id);if(!e)return;e.textContent=v;e.className='mv '+c;}
+function setBar(id,w,c){var e=document.getElementById(id);if(!e)return;e.style.width=w+'%';e.className='bar-fg '+c;}
+function setMM(id,v,c){var e=document.getElementById(id);if(!e)return;e.textContent=v;e.className='mmv '+c;}
+function setT(id,v){var e=document.getElementById(id);if(e)e.textContent=v;}
+
+function resetUI(){
+  ['d-jv','d-ev','d-bv'].forEach(function(i){setMV(i,'—%','');});
+  ['d-jb','d-eb','d-bb','d-cb'].forEach(function(i){setBar(i,0,'');});
+  ['d-jd','d-ed','d-bd'].forEach(function(i){setT(i,'awaiting');});
+  setT('d-js','SMA(10) —');setT('d-es','SMA(10) —');setT('d-bs','SMA(10) —');
+  ['mj','me','mb'].forEach(function(i){setMM(i,'—','');});
+  ['mjd','med','mbd'].forEach(function(i){setT(i,'awaiting');});
+  setT('jsma','SMA(10) —');setT('esma','SMA(10) —');setT('bsma','SMA(10) —');
+  document.getElementById('d-rx').className='d-rx';
+  document.getElementById('d-pt').innerHTML='AWAITING<br>FACIAL<br>DATA';
+  document.getElementById('d-pt').style.color='var(--gd)';
+  document.getElementById('prxcard').className='prx-card';
+  document.getElementById('pt').innerHTML='AWAITING<br>DATA';
+  document.getElementById('pt').className='sv';
+  document.getElementById('d-lm').textContent='0';
+  _jawBuf=[];_eyeBuf=[];_browBuf=[];
+}
+
+/* ════ COUNTDOWN + CAPTURE ═══════════════════════════════ */
+function captureReport(){
+  if(!_running)return;
+  var capBtn=document.getElementById('capBtn');
+  capBtn.disabled=true;
+  var total=5,rem=total;
+  var cdov=document.getElementById('cdov'),cdnum=document.getElementById('cdnum'),cdarc=document.getElementById('cdarc');
+  var CIRC=2*Math.PI*72;
+
+  function setArc(s){cdarc.setAttribute('stroke-dashoffset',(CIRC*(total-s)/total).toFixed(1));}
+  function tick(){
+    cdnum.textContent=rem;cdnum.style.animation='none';void cdnum.offsetWidth;cdnum.style.animation='cdp 1s ease-in-out';
+    setArc(rem);capBtn.textContent=rem+'s';
+    if(rem===0){
+      var sh=document.getElementById('cdshutter');sh.classList.add('flash');
+      setTimeout(function(){sh.classList.remove('flash');},400);
+      cdov.classList.remove('on');capBtn.textContent='SAVING...';
+      setTimeout(doCapture,80);return;
+    }
+    rem--;setTimeout(tick,1000);
+  }
+  cdov.classList.add('on');setArc(total);tick();
+}
+
+function doCapture(){
+  var capBtn=document.getElementById('capBtn');
+  var vid=document.getElementById('vid'),vw=document.getElementById('vw');
+
+  var VW=vid.videoWidth||640,VH=vid.videoHeight||480;
+  /* Report panel width — enough for all text */
+  var PAD=20,PW=320,CW=VW+PW+PAD*3,CH=Math.max(VH,520);
+
+  var snap=document.createElement('canvas');
+  snap.width=CW;snap.height=CH;
+  var c=snap.getContext('2d');
+
+  /* ── Background ── */
+  c.fillStyle='#000000';c.fillRect(0,0,CW,CH);
+
+  /* ── Gold outer border ── */
+  c.strokeStyle='#FFD700';c.lineWidth=2;c.strokeRect(1,1,CW-2,CH-2);
+
+  /* ── Video frame (mirrored to match preview) ── */
+  c.save();c.translate(VW,0);c.scale(-1,1);
+  c.drawImage(vid,0,0,VW,VH);
+  c.restore();
+
+  /* ── Landmarks on snapshot ──
+     Key: landmarks are in the coordinate space of cv.width × cv.height
+     (the live canvas buffer). Map those coords → VW×VH snapshot space
+     via scale factors sx/sy. Same mirror as onR(). Works on all DPRs. */
+  if(_lastLM&&_lastLM.length){
+    var lm=_lastLM;
+    var cvEl=document.getElementById('cv');
+    var LW=cvEl.width>0?cvEl.width:VW;   /* canvas buffer width  */
+    var LH=cvEl.height>0?cvEl.height:VH; /* canvas buffer height */
+    var sx=VW/LW, sy=VH/LH;             /* scale to snapshot dims */
+
+    c.save();
+    c.scale(sx,sy); /* map landmark space → video space, no mirror needed */
+
+    /* mesh */
+    c.strokeStyle='rgba(212,175,55,0.25)';c.lineWidth=0.9/sx;
+    for(var i=0;i<CONN.length;i++){
+      var a=CONN[i][0],b=CONN[i][1];
+      if(!lm[a]||!lm[b])continue;
+      c.beginPath();
+      c.moveTo((1-lm[a].x)*LW, lm[a].y*LH);
+      c.lineTo((1-lm[b].x)*LW, lm[b].y*LH);
+      c.stroke();
+    }
+    /* dots */
+    for(var j=0;j<lm.length;j++){
+      var p=lm[j];
+      var x=(1-p.x)*LW, y=p.y*LH, k=KEYS[j];
+      c.beginPath();c.arc(x,y,k?3.5/sx:1.6/sx,0,Math.PI*2);
+      c.fillStyle=k?'#FFD700':'#D4AF37';c.fill();
+      if(k){c.beginPath();c.arc(x,y,7/sx,0,Math.PI*2);c.strokeStyle='rgba(255,215,0,0.4)';c.lineWidth=1/sx;c.stroke();}
+    }
+    /* guide lines */
+    var gx=(1-lm[168].x)*LW, gy=(lm[33].y+lm[263].y)/2*LH;
+    c.save();c.setLineDash([5/sx,7/sx]);
+    c.strokeStyle='#FFD700';c.lineWidth=1.2/sx;
+    c.beginPath();c.moveTo(gx,0);c.lineTo(gx,LH);c.stroke();
+    c.strokeStyle='rgba(255,215,0,0.7)';c.lineWidth=1/sx;
+    c.beginPath();c.moveTo(0,gy);c.lineTo(LW,gy);c.stroke();
+    c.setLineDash([]);c.restore();
+    c.fillStyle='#FFD700';
+    c.fillRect(gx-1/sx,gy-10/sy,2/sx,20/sy);
+    c.fillRect(gx-10/sx,gy-1/sy,20/sx,2/sy);
+    c.restore();
+  }
+
+  /* ── Panel vertical divider ── */
+  c.strokeStyle='#D4AF37';c.lineWidth=1;
+  c.beginPath();c.moveTo(VW+PAD,PAD*2);c.lineTo(VW+PAD,CH-PAD*2);c.stroke();
+
+  /* ── Report panel background tint ── */
+  c.fillStyle='rgba(10,8,0,0.85)';
+  c.fillRect(VW+PAD+1,0,PW+PAD*2-1,CH);
+
+  /* ── Helper draw functions ── */
+  var px=VW+PAD*2+6; /* Fix 3: extra left padding */
+
+  function label(t,y,col){
+    c.font='600 9px "Courier New",monospace';
+    c.fillStyle=col||'#AAAAAA';
+    c.fillText(t,px,y);
+  }
+  function value(t,y,col){
+    c.font='bold 16px "Courier New",monospace';
+    c.fillStyle=col||'#FFFFFF';
+    c.fillText(t,px,y);
+  }
+  function bigVal(t,y,col){
+    c.font='bold 20px "Courier New",monospace';
+    c.fillStyle=col||'#FFD700';
+    c.fillText(t,px,y);
+  }
+  function divider(y){
+    c.strokeStyle='#3a2e0a';c.lineWidth=1;
+    c.beginPath();c.moveTo(px,y);c.lineTo(VW+PAD+PW+PAD,y);c.stroke();
+  }
+
+  var now=new Date();
+  var ds=now.getFullYear()+'-'
+    +String(now.getMonth()+1).padStart(2,'0')+'-'
+    +String(now.getDate()).padStart(2,'0')
+    +'  '+String(now.getHours()).padStart(2,'0')+':'
+    +String(now.getMinutes()).padStart(2,'0');
+
+  var y=PAD+20;
+
+  /* ── Fix 5: Title — bright white ── */
+  c.font='bold 22px "Courier New",monospace';
+  c.fillStyle='#FFFFFF';
+  c.fillText('BMA',px,y);y+=4;
+  c.font='600 10px "Courier New",monospace';
+  c.fillStyle='#FFD700';
+  c.fillText('BODY MIND ALGORITHM',px,y+13);y+=32;
+
+  divider(y);y+=16;
+
+  /* ── Fix 5: Date — bright green ── */
+  label('DIAGNOSTIC DATE · 診斷時間',y,'#FFFFFF');y+=14;
+  c.font='bold 14px "Courier New",monospace';
+  c.fillStyle='#00FF88';
+  c.fillText(ds,px,y);y+=28;
+
+  divider(y);y+=16;
+
+  /* ── Fix 1+2+3: Metrics with Chinese, bold, bright ── */
+  var mets=[
+    {en:'JAW CENTER',cn:'下顎偏移',v:_lastJaw+'%',
+     col:Math.abs(_lastJaw)>=JAW_ALRT?'#FF4444':Math.abs(_lastJaw)>JAW_WARN?'#FF9933':Math.abs(_lastJaw)<=JAW_STABLE?'#00FF88':'#FFD700'},
+    {en:'OCULAR TILT',cn:'眼睛傾斜',v:_lastEye+'%',
+     col:Math.abs(_lastEye)>=EYE_ALRT?'#FF4444':Math.abs(_lastEye)>EYE_WARN?'#FF9933':Math.abs(_lastEye)<=EYE_STABLE?'#00FF88':'#FFD700'},
+    {en:'BROW TENSION',cn:'眉頭張力',v:_lastBrow+'%',
+     col:_lastBrow>=BROW_ALRT?'#FF4444':_lastBrow>=BROW_WARN?'#FF9933':'#00FF88'},
+  ];
+
+  mets.forEach(function(m){
+    /* Fix 2: bold label; Fix 3: Chinese in bright yellow */
+    c.font='bold 9px "Courier New",monospace';
+    c.fillStyle='#FFFFFF';c.fillText(m.en,px,y);
+    c.font='600 9px "Courier New",monospace';
+    c.fillStyle='#FFD700';c.fillText('  '+m.cn,px+c.measureText(m.en).width+2,y);
+    y+=13;
+    /* Fix 1: value in full-brightness color, no alpha */
+    bigVal(m.v,y,m.col);
+    y+=26;
+  });
+
+  /* Fix 4: threshold note — white, no transparency */
+  c.font='600 8px "Courier New",monospace';
+  c.fillStyle='#AAAAAA';
+  c.fillText('SMA(10) · JAW stb<'+JAW_STABLE+'%  |  EYE stb<'+EYE_STABLE+'%',px,y);
+  y+=18;
+
+  divider(y);y+=14;
+
+  /* ── PRI Pattern — bright ── */
+  var ptEl=document.getElementById('d-pt')||document.getElementById('pt');
+  var ptTxt=ptEl?ptEl.textContent.replace(/\n/g,' · '):'—';
+  label('PRI PATTERN · 模式',y,'#FFFFFF');y+=13;
+  c.font='bold 13px "Courier New",monospace';
+  c.fillStyle='#FFD700';
+  c.fillText(ptTxt,px,y);y+=22;
+
+  /* ── Prescription summary ── */
+  var prxEl=document.getElementById('prxtxt')||document.getElementById('d-rx-txt');
+  if(prxEl&&prxEl.textContent.trim()){
+    var prxLines=prxEl.textContent.trim().split('\n').slice(0,2);
+    label('PRESCRIPTION · 處方',y,'#FFFFFF');y+=13;
+    c.font='600 10px "Courier New",monospace';
+    c.fillStyle='#F0E060';
+    prxLines.forEach(function(l){
+      c.fillText(l.trim().substring(0,32),px,y);y+=14;
+    });
+  }
+
+  /* ── Fix 4+5: Watermark — full opacity gold ── */
+  c.font='bold 8px "Courier New",monospace';
+  c.fillStyle='#D4AF37';
+  c.fillText('BMA Diagnostic · '+ds,8,CH-18);
+  c.fillText('Jaw:'+_lastJaw+'%  |  Tilt:'+_lastEye+'%  |  Brow:'+_lastBrow+'%',8,CH-6);
+
+  /* Corner marks */
+  var L=18;c.strokeStyle='#FFD700';c.lineWidth=2;
+  [[0,0,L,0,0,L],[CW,0,-L,0,0,L],[0,CH,L,0,0,-L],[CW,CH,-L,0,0,-L]].forEach(function(cr){
+    c.beginPath();c.moveTo(cr[0],cr[1]);c.lineTo(cr[0]+cr[2],cr[1]+cr[3]);c.stroke();
+    c.beginPath();c.moveTo(cr[0],cr[1]);c.lineTo(cr[0]+cr[4],cr[1]+cr[5]);c.stroke();
+  });
+
+  snap.toBlob(function(blob){
+    var url=URL.createObjectURL(blob),a=document.createElement('a');
+    var fname='BMA_'+now.getFullYear()
+      +String(now.getMonth()+1).padStart(2,'0')
+      +String(now.getDate()).padStart(2,'0')+'_'
+      +String(now.getHours()).padStart(2,'0')
+      +String(now.getMinutes()).padStart(2,'0')+'.png';
+    a.href=url;a.download=fname;a.click();URL.revokeObjectURL(url);
+    capBtn.innerHTML='&#9632; CAPTURE REPORT';capBtn.disabled=false;
+    capBtn.classList.add('cap-flash');
+    setTimeout(function(){capBtn.classList.remove('cap-flash');},600);
+  },'image/png');
+}
+</script>
+</body>
+</html>

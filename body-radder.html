@@ -1,0 +1,1861 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BMA · Bio-Energetic Calibration Terminal</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;400;600;700&display=swap');
+:root{
+  --bg:#000814;--bg1:#00091e;
+  --gold:#FFBF00;--gold-dim:#7A5800;
+  --red:#FF3333;--orange:#FF8800;--green:#00E676;
+  --border:rgba(255,191,0,0.11);--border2:rgba(255,191,0,0.05);
+  --mono:'Share Tech Mono',monospace;--head:'Rajdhani',sans-serif;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+html,body{width:100%;height:100%;background:var(--bg);color:var(--gold);font-family:var(--mono);overflow:hidden;cursor:crosshair;}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:9998;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.04) 2px,rgba(0,0,0,0.04) 4px);}
+body::after{content:'';position:fixed;inset:5px;pointer-events:none;z-index:9997;border:1px solid rgba(255,191,0,0.07);}
+#app{display:grid;height:100vh;grid-template-rows:40px 1fr 52px;grid-template-columns:1fr 420px;}
+#topbar{grid-column:1/-1;background:rgba(0,8,20,0.98);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 18px;gap:0;z-index:100;}
+.tb-logo{font-family:var(--head);font-size:17px;font-weight:700;letter-spacing:.38em;color:var(--gold);text-shadow:0 0 18px rgba(255,191,0,.7);padding-right:18px;border-right:1px solid var(--border);flex-shrink:0;cursor:pointer;user-select:none;transition:text-shadow .3s;}
+.tb-logo:hover{text-shadow:0 0 32px rgba(255,191,0,1);}
+.tb-tag{font-size:8px;letter-spacing:.2em;color:var(--gold-dim);padding:0 12px;border-right:1px solid var(--border2);flex-shrink:0;}
+.tb-tag.hi{color:rgba(255,191,0,.5);}
+#demo-badge{font-size:7.5px;letter-spacing:.22em;color:var(--orange);padding:2px 10px;border:1px solid rgba(255,136,0,.4);background:rgba(255,136,0,.06);margin-left:12px;display:none;flex-shrink:0;animation:demoBlink 2.5s ease-in-out infinite;}
+#demo-badge.show{display:block;}
+@keyframes demoBlink{0%,100%{opacity:.8}50%{opacity:.2}}
+#tb-score-inline{margin-left:auto;display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.tsi-label{font-size:8px;letter-spacing:.2em;color:var(--gold-dim);}
+.roll-container{overflow:hidden;height:28px;display:inline-flex;align-items:center;}
+.roll-inner{display:flex;flex-direction:column;transition:transform .32s cubic-bezier(.25,.8,.25,1);}
+.roll-digit{font-family:var(--head);font-size:22px;font-weight:700;color:var(--gold);letter-spacing:.05em;text-shadow:0 0 14px rgba(255,191,0,.8);line-height:28px;height:28px;text-align:right;min-width:50px;transition:color .5s,text-shadow .5s;}
+#tb-dot{width:7px;height:7px;border-radius:50%;background:rgba(255,191,0,.05);margin-left:14px;transition:background .4s,box-shadow .4s;}
+#tb-dot.live{background:var(--green);box-shadow:0 0 9px var(--green);animation:breathe 2s infinite;}
+#tb-dot.demo{background:var(--orange);box-shadow:0 0 9px var(--orange);animation:breathe 1.5s infinite;}
+#tb-dot.warn{background:var(--red);box-shadow:0 0 9px var(--red);}
+@keyframes breathe{0%,100%{opacity:1}50%{opacity:.28}}
+#panel-left{position:relative;background:#000;overflow:hidden;border-right:1px solid var(--border);}
+#videoEl{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;}
+#poseCanvas,#demoCanvas{position:absolute;inset:0;width:100%;height:100%;}
+#demoCanvas{display:none;}
+#scan-beam{position:absolute;left:0;right:0;height:2px;pointer-events:none;top:-2px;z-index:20;background:linear-gradient(90deg,transparent 0%,rgba(255,191,0,.04) 14%,rgba(255,191,0,.6) 50%,rgba(255,191,0,.04) 86%,transparent 100%);box-shadow:0 0 24px 7px rgba(255,191,0,.14),0 0 3px rgba(255,191,0,.85);animation:scanDown 3s cubic-bezier(.4,0,.6,1) infinite;}
+#scan-beam::after{content:'';position:absolute;left:0;right:0;top:2px;height:52px;background:linear-gradient(to bottom,rgba(255,191,0,.03),transparent);}
+@keyframes scanDown{0%{top:-2px;opacity:0}4%{opacity:1}93%{opacity:.88}100%{top:100%;opacity:0}}
+#ch-h,#ch-v{position:absolute;pointer-events:none;}
+#ch-h{left:0;right:0;height:1px;top:50%;background:rgba(255,191,0,.02);}
+#ch-v{top:0;bottom:0;width:1px;left:50%;background:rgba(255,191,0,.02);}
+#no-detect{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;color:rgba(255,191,0,.1);font-size:10px;letter-spacing:.22em;transition:opacity .4s;z-index:10;}
+#no-detect.hidden{opacity:0;}
+#no-detect .ndi{font-size:30px;opacity:.22;}
+.jl{position:absolute;pointer-events:none;z-index:40;font-family:var(--mono);font-size:7px;letter-spacing:.14em;white-space:nowrap;padding:2px 6px;border-radius:1px;transition:left .07s,top .07s;}
+.jl.cal{color:var(--gold-dim);background:rgba(0,8,20,.88);border:1px solid rgba(255,191,0,.16);animation:blinkCal 1.1s steps(2,end) infinite;}
+.jl.syn{color:var(--green);background:rgba(0,8,20,.92);border:1px solid rgba(0,230,118,.28);}
+@keyframes blinkCal{0%,100%{opacity:1}50%{opacity:.18}}
+.hud{position:absolute;pointer-events:none;font-family:var(--mono);font-size:10px;letter-spacing:.08em;background:rgba(0,8,20,.9);border:1px solid rgba(255,191,0,.16);padding:4px 9px;white-space:nowrap;transition:border-color .3s;z-index:30;}
+.hud .hk{color:var(--gold-dim);font-size:7px;letter-spacing:.16em;display:block;margin-bottom:1px;}
+.hud .hv{font-size:14px;transition:color .3s;}
+#hl-st{top:14px;left:14px;}
+#hl-hf{top:14px;left:50%;transform:translateX(-50%);}
+#hl-tl{top:14px;right:14px;}
+#hl-bio{bottom:14px;left:50%;transform:translateX(-50%);}
+#panel-right{background:var(--bg1);display:flex;flex-direction:column;overflow:hidden;}
+#bottombar{grid-column:1/-1;background:rgba(0,8,20,.98);border-top:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+#bb-top{display:flex;align-items:center;padding:0 14px;gap:16px;height:28px;flex-shrink:0;border-bottom:1px solid var(--border2);font-size:7.5px;letter-spacing:.12em;color:var(--gold-dim);}
+.bb-item{display:flex;align-items:center;gap:4px;}
+.bb-item b{color:var(--gold);font-weight:400;}
+.bb-dot{width:5px;height:5px;border-radius:50%;background:rgba(255,191,0,.07);}
+.bb-dot.on{background:var(--gold);box-shadow:0 0 5px var(--gold-dim);}
+.bb-dot.demo-on{background:var(--orange);box-shadow:0 0 5px var(--orange);}
+#status-log{height:24px;overflow:hidden;padding:0 14px;display:flex;align-items:center;position:relative;}
+.log-line{font-size:7.5px;letter-spacing:.14em;color:rgba(255,191,0,.28);white-space:nowrap;position:absolute;animation:logScroll 6s linear infinite;}
+@keyframes logScroll{0%{opacity:0;transform:translateY(12px)}8%{opacity:1;transform:translateY(0)}80%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-10px)}}
+#score-block{padding:14px 18px 10px;border-bottom:1px solid var(--border);flex-shrink:0;}
+.sb-eyebrow{font-size:7px;letter-spacing:.26em;color:var(--gold-dim);text-transform:uppercase;margin-bottom:3px;}
+#big-score-wrap{display:flex;align-items:flex-end;gap:4px;}
+#big-score{font-family:var(--head);font-size:70px;font-weight:700;line-height:1;color:var(--gold);text-shadow:0 0 30px rgba(255,191,0,.6),0 0 80px rgba(255,191,0,.18);transition:color .6s,text-shadow .6s;letter-spacing:-.02em;display:inline-block;}
+#big-score.s-orange{color:var(--orange);text-shadow:0 0 30px rgba(255,136,0,.6);}
+#big-score.s-red{color:var(--red);text-shadow:0 0 30px rgba(255,51,51,.6);}
+#score-unit{font-family:var(--head);font-size:16px;font-weight:400;color:var(--gold-dim);margin-bottom:10px;}
+#score-bar-wrap{height:2px;background:rgba(255,191,0,.07);margin-top:7px;border-radius:1px;overflow:hidden;}
+#score-bar{height:100%;border-radius:1px;background:var(--gold);transition:width .9s ease,background .6s;}
+#axes-block{padding:8px 18px;border-bottom:1px solid var(--border);flex-shrink:0;}
+.axis-row{display:flex;align-items:center;gap:7px;padding:5px 0;border-bottom:1px solid var(--border2);}
+.axis-row:last-child{border-bottom:none;}
+.ax-icon{font-size:9px;width:14px;flex-shrink:0;color:var(--gold-dim);}
+.ax-name-wrap{flex:1;}
+.ax-name-en{font-size:9px;letter-spacing:.1em;color:var(--gold);display:block;}
+.ax-name-zh{font-size:9.5px;letter-spacing:.08em;color:#FFD700;font-weight:700;display:block;margin-top:1px;}
+.ax-bar-wrap{width:52px;height:1.5px;background:rgba(255,191,0,.07);border-radius:1px;overflow:hidden;flex-shrink:0;}
+.ax-bar{height:100%;border-radius:1px;background:var(--gold);transition:width .7s ease,background .4s;}
+.ax-val-wrap{overflow:hidden;height:26px;width:52px;text-align:right;flex-shrink:0;}
+.ax-val-inner{display:flex;flex-direction:column;transition:transform .3s cubic-bezier(.25,.8,.25,1);}
+.ax-val-digit{font-family:var(--head);font-size:20px;font-weight:700;line-height:26px;height:26px;color:var(--gold);transition:color .4s;text-align:right;}
+.ax-pct{font-family:var(--head);font-size:12px;font-weight:600;color:var(--gold-dim);margin-left:1px;flex-shrink:0;}
+#radar-block{padding:6px 18px 2px;border-bottom:1px solid var(--border);flex-shrink:0;display:flex;flex-direction:column;align-items:center;}
+.rb-head{font-size:7px;letter-spacing:.22em;color:var(--gold-dim);margin-bottom:3px;align-self:flex-start;}
+#radarChart{width:180px!important;height:180px!important;}
+#wave-block{flex:1;padding:6px 18px 4px;display:flex;flex-direction:column;overflow:hidden;min-height:0;}
+.wb-head{font-size:7px;letter-spacing:.22em;color:var(--gold-dim);margin-bottom:3px;}
+#waveCanvas{width:100%;flex:1;display:block;min-height:0;}
+#boot{position:fixed;inset:0;background:var(--bg);z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;transition:opacity .9s;}
+#boot.hide{opacity:0;pointer-events:none;}
+.bl{font-family:var(--head);font-size:32px;font-weight:700;letter-spacing:.4em;color:var(--gold);text-shadow:0 0 36px rgba(255,191,0,.6);}
+.bs{font-size:8px;letter-spacing:.24em;color:var(--gold-dim);}
+.bbar{width:200px;height:1px;background:rgba(255,191,0,.08);position:relative;overflow:hidden;margin-top:8px;}
+.bbar::after{content:'';position:absolute;top:0;left:-100%;width:100%;height:100%;background:var(--gold);animation:bscan 1.8s ease forwards;}
+@keyframes bscan{to{left:100%;}}
+.bmsg{font-size:7.5px;color:rgba(255,191,0,.2);letter-spacing:.16em;margin-top:2px;}
+@keyframes scorePop{0%{transform:scale(1)}14%{transform:scale(1.055)}100%{transform:scale(1)}}
+.score-pop{animation:scorePop .38s cubic-bezier(.34,1.56,.64,1);}
+
+/* ══════════════════════════════════════════
+   MOBILE RESPONSIVE  (iOS + Android)
+   Breakpoints: ≤768px → single column stacked
+══════════════════════════════════════════ */
+@media (max-width: 768px) {
+  /* Single column — canvas top, data bottom */
+  #app {
+    grid-template-rows: 36px 45vh auto 44px;
+    grid-template-columns: 1fr;
+    height: 100dvh; /* dvh handles iOS Safari bottom bar */
+  }
+  #topbar { grid-column: 1; padding: 0 10px; }
+  .tb-tag { display: none; }           /* hide verbose tags on small screens */
+  .tb-tag.hi { display: block; font-size: 7px; padding: 0 8px; }
+  #panel-left  { grid-column: 1; grid-row: 2; }
+  #panel-right { grid-column: 1; grid-row: 3; overflow-y: auto; max-height: calc(100dvh - 45vh - 80px); }
+  #bottombar   { grid-column: 1; grid-row: 4; }
+
+  /* Topbar score more prominent */
+  #tb-score-inline { gap: 6px; }
+  .roll-digit { font-size: 18px; min-width: 38px; }
+
+  /* Right panel — compact layout */
+  #score-block { padding: 8px 12px 6px; }
+  #big-score   { font-size: 52px; }
+  #axes-block  { padding: 6px 12px; }
+  .axis-row    { padding: 3.5px 0; }
+  .ax-name-zh  { display: none; }       /* hide Chinese sub-labels to save space */
+  .ax-bar-wrap { width: 45px; }
+  .ax-val-digit{ font-size: 14px; }
+
+  /* Radar — smaller */
+  #radar-block { padding: 4px 12px 2px; }
+  #radarChart  { width: 150px !important; height: 150px !important; }
+
+  /* Waveform — shorter */
+  #wave-block  { padding: 4px 12px 2px; }
+  #waveCanvas  { height: 36px; flex: none; }
+
+  /* Capture button — full width row */
+  #capture-peak-btn { flex-direction: row; gap: 10px; padding: 8px 16px; justify-content: center; }
+  #capture-peak-btn .cpb-ring { width: 40px; height: 40px; flex-shrink: 0; }
+  #capture-peak-btn .cpb-icon { font-size: 14px; }
+
+  /* HUD labels — smaller on mobile */
+  .hud { font-size: 8.5px; padding: 3px 7px; }
+  .hud .hk { font-size: 6px; }
+  .hud .hv { font-size: 11px; }
+  #hl-bio .hv { font-size: 14px; }
+
+  /* Countdown digit scale */
+  #countdown-digit { font-size: clamp(100px, 30vw, 160px); }
+
+  /* Bottom bar — single line compact */
+  #bb-top { gap: 10px; padding: 0 10px; font-size: 7px; }
+  #bb-top > div:last-child { display: none; } /* hide the right-side info items */
+}
+
+@media (max-width: 480px) {
+  #app { grid-template-rows: 34px 40vh auto 42px; }
+  #big-score { font-size: 44px; }
+  .roll-digit { font-size: 16px; }
+  #radarChart { width: 130px !important; height: 130px !important; }
+  #hl-hf { display: none; }  /* hide middle HUD on very small screens */
+}
+
+/* Touch-friendly tap targets */
+@media (pointer: coarse) {
+  #capture-peak-btn { min-height: 56px; }
+  .hud { pointer-events: none; }
+  #logo-btn { padding: 8px 16px 8px 0; }
+}
+
+/* iOS Safari — prevent rubber-band scroll on body */
+@supports (-webkit-touch-callout: none) {
+  html, body { position: fixed; width: 100%; }
+  #panel-right { -webkit-overflow-scrolling: touch; }
+}
+
+
+/* ── CAPTURE PEAK button ── */
+#capture-peak-btn{
+  display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;
+  width:100%;padding:9px 0 8px;margin-top:auto;flex-shrink:0;
+  background:transparent;border:none;border-top:1px solid var(--border);
+  cursor:pointer;position:relative;overflow:hidden;
+}
+/* Outer ring wrapper — SVG progress lives here */
+#capture-peak-btn .cpb-ring{
+  width:54px;height:54px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  position:relative;
+}
+/* Idle breathing border via SVG background ring */
+#capture-peak-btn .cpb-ring svg{
+  position:absolute;inset:0;width:100%;height:100%;
+  transform:rotate(-90deg);
+  overflow:visible;
+}
+#capture-peak-btn .cpb-ring .ring-bg{
+  fill:none;stroke:rgba(255,191,0,.18);stroke-width:1.5;
+}
+#capture-peak-btn .cpb-ring .ring-prog{
+  fill:none;stroke:var(--gold);stroke-width:1.8;stroke-linecap:round;
+  stroke-dasharray:163.4;   /* 2π × 26 */
+  stroke-dashoffset:163.4;  /* starts empty */
+  transition:stroke-dashoffset .95s linear, stroke .4s;
+  filter:drop-shadow(0 0 3px rgba(255,191,0,.6));
+}
+#capture-peak-btn.counting .cpb-ring{
+  animation:cpbSpin 5s linear forwards;
+}
+@keyframes cpbSpin{0%{transform:none}100%{transform:none}} /* timing anchor only */
+#capture-peak-btn .cpb-icon{
+  font-size:18px;line-height:1;color:var(--gold);
+  text-shadow:0 0 8px rgba(255,191,0,.7);
+  animation:cpbBreathe 2.8s ease-in-out infinite;
+  transition:transform .2s;
+}
+#capture-peak-btn.counting .cpb-icon{
+  animation:none;font-size:14px;letter-spacing:0;
+}
+#capture-peak-btn .cpb-label{
+  font-family:var(--mono);font-size:6.5px;letter-spacing:.22em;
+  color:var(--gold-dim);text-transform:uppercase;transition:color .3s;
+}
+#capture-peak-btn.counting .cpb-label{color:var(--orange);}
+#capture-peak-btn:not(.counting):hover .cpb-ring{
+  filter:drop-shadow(0 0 8px rgba(255,191,0,.4));
+}
+@keyframes cpbBreathe{0%,100%{text-shadow:0 0 6px rgba(255,191,0,.4)}50%{text-shadow:0 0 16px rgba(255,191,0,.9)}}
+
+/* ── Countdown overlay (full screen, center digit) ── */
+#countdown-overlay{
+  position:fixed;inset:0;pointer-events:none;z-index:9500;
+  display:flex;align-items:center;justify-content:center;
+  opacity:0;transition:opacity .3s;
+  background:rgba(0,8,20,.08);
+}
+#countdown-overlay.active{opacity:1;pointer-events:all;}
+#countdown-digit{
+  font-family:var(--head);font-size:clamp(140px,22vw,220px);font-weight:700;
+  color:rgba(255,191,0,0.20);letter-spacing:-.04em;line-height:1;
+  text-shadow:0 0 60px rgba(255,191,0,.28),0 0 120px rgba(255,191,0,.1);
+  user-select:none;
+}
+#countdown-digit.pop{animation:cntPop .32s cubic-bezier(.34,1.56,.64,1);}
+@keyframes cntPop{0%{transform:scale(1.4);opacity:.4}100%{transform:scale(1);opacity:1}}
+/* SVG ring around the big digit */
+#countdown-ring-svg{
+  position:absolute;
+  width:clamp(200px,28vw,300px);height:clamp(200px,28vw,300px);
+}
+#countdown-ring-svg circle{
+  fill:none;stroke:rgba(255,191,0,.22);stroke-width:1.5;stroke-linecap:round;
+  transform:rotate(-90deg);transform-origin:50% 50%;
+  transition:stroke-dashoffset .92s linear,stroke .4s;
+}
+/* lock-in pulse when last 2s */
+#countdown-digit.lock{color:rgba(255,191,0,0.32);text-shadow:0 0 80px rgba(255,191,0,.5),0 0 160px rgba(255,191,0,.2);}
+
+/* ── Shutter flash — canvas-panel only ── */
+#shutter-flash{
+  position:absolute;inset:0;pointer-events:none;z-index:200;
+  background:rgba(255,255,255,0);
+  border-radius:0;
+}
+#shutter-flash.fire{animation:shutterAnim .45s ease-out forwards;}
+@keyframes shutterAnim{
+  0%  {background:rgba(255,255,255,0);}
+  6%  {background:rgba(255,255,255,.55);}
+  30% {background:rgba(255,255,255,.2);}
+  100%{background:rgba(255,255,255,0);}
+}
+</style>
+</head>
+<body>
+<div id="boot">
+  <div class="bl">BMA</div>
+  <div class="bs">BIO-ENERGETIC CALIBRATION TERMINAL · FINANCIAL EDITION</div>
+  <div class="bbar"></div>
+  <div class="bmsg" id="boot-msg">INITIALISING RESONANCE ENGINE...</div>
+</div>
+<div id="app">
+  <div id="topbar">
+    <div class="tb-logo" id="logo-btn" title="Click to toggle Demo Mode">BMA</div>
+    <div class="tb-tag hi">BIO-ENERGETIC CALIBRATION TERMINAL</div>
+    <div class="tb-tag">5-AXIS ENERGY MODEL</div>
+    <div class="tb-tag">UPPER BODY TENSEGRITY</div>
+    <div id="demo-badge">[ SIMULATED DATA ]</div>
+    <div id="tb-score-inline">
+      <span class="tsi-label">BIO-EFFICIENCY</span>
+      <div class="roll-container"><div class="roll-inner" id="tsi-roll"><div class="roll-digit" id="tsi-cur">--</div><div class="roll-digit" id="tsi-next">--</div></div></div>
+      <span class="tsi-label">%</span>
+    </div>
+    <div id="tb-dot"></div>
+  </div>
+  <div id="panel-left">
+    <video id="videoEl" autoplay playsinline muted></video>
+    <canvas id="poseCanvas"></canvas>
+    <canvas id="demoCanvas"></canvas>
+    <div id="shutter-flash"></div>
+    <div id="scan-beam"></div>
+    <div id="ch-h"></div><div id="ch-v"></div>
+    <div class="jl cal" id="jl-ls" style="display:none">[BMA BALANCE CAL...]</div>
+    <div class="jl cal" id="jl-rs" style="display:none">[BMA PROCESSING CAL...]</div>
+    <div class="jl syn" id="jl-dl" style="display:none">[BMA SYNCED]</div>
+    <div class="jl syn" id="jl-dr" style="display:none">[BMA SYNCED]</div>
+    <div class="hud" id="hl-st"><span class="hk">平衡能量 BALANCE</span><span class="hv" id="hv-st" style="color:var(--gold)">--</span></div>
+    <div class="hud" id="hl-hf"><span class="hk">運算續航 PROCESSING</span><span class="hv" id="hv-hf" style="color:var(--gold)">--</span></div>
+    <div class="hud" id="hl-tl"><span class="hk">穩定基石 STABILITY</span><span class="hv" id="hv-tl" style="color:var(--gold)">--</span></div>
+    <div class="hud" id="hl-bio"><span class="hk">BIO-EFFICIENCY INDEX</span><span class="hv" id="hv-bio" style="color:var(--gold);font-size:20px;">--</span></div>
+    <div id="no-detect"><div class="ndi">◈</div><div>AWAITING BIO-SIGNAL</div><div style="font-size:7px;letter-spacing:.1em;color:rgba(255,191,0,.06);margin-top:3px;">ALIGN UPPER BODY WITH FIELD</div></div>
+  </div>
+  <div id="panel-right">
+    <div id="score-block">
+      <div class="sb-eyebrow">BIO-EFFICIENCY INDEX · LIVE CALIBRATION</div>
+      <div id="big-score-wrap"><span id="big-score">--</span><span id="score-unit">%</span></div>
+      <div id="score-bar-wrap"><div id="score-bar" style="width:0%"></div></div>
+    </div>
+    <div id="axes-block">
+      <div class="axis-row"><div class="ax-icon">◈</div><div class="ax-name-wrap"><span class="ax-name-en">Balance</span><span class="ax-name-zh">平衡能量</span></div><div class="ax-bar-wrap"><div class="ax-bar" id="bar-st" style="width:0%"></div></div><div class="ax-val-wrap"><div class="ax-val-inner" id="roll-st"><div class="ax-val-digit" id="vd-st-cur">--</div><div class="ax-val-digit" id="vd-st-next">--</div></div></div><span class="ax-pct">%</span></div>
+      <div class="axis-row"><div class="ax-icon">◈</div><div class="ax-name-wrap"><span class="ax-name-en">Processing</span><span class="ax-name-zh">運算續航</span></div><div class="ax-bar-wrap"><div class="ax-bar" id="bar-hf" style="width:0%"></div></div><div class="ax-val-wrap"><div class="ax-val-inner" id="roll-hf"><div class="ax-val-digit" id="vd-hf-cur">--</div><div class="ax-val-digit" id="vd-hf-next">--</div></div></div><span class="ax-pct">%</span></div>
+      <div class="axis-row"><div class="ax-icon">◈</div><div class="ax-name-wrap"><span class="ax-name-en">Stability</span><span class="ax-name-zh">穩定基石</span></div><div class="ax-bar-wrap"><div class="ax-bar" id="bar-tl" style="width:0%"></div></div><div class="ax-val-wrap"><div class="ax-val-inner" id="roll-tl"><div class="ax-val-digit" id="vd-tl-cur">--</div><div class="ax-val-digit" id="vd-tl-next">--</div></div></div><span class="ax-pct">%</span></div>
+      <div class="axis-row"><div class="ax-icon">◈</div><div class="ax-name-wrap"><span class="ax-name-en">Buffering</span><span class="ax-name-zh">緩衝容積</span></div><div class="ax-bar-wrap"><div class="ax-bar" id="bar-sp" style="width:0%"></div></div><div class="ax-val-wrap"><div class="ax-val-inner" id="roll-sp"><div class="ax-val-digit" id="vd-sp-cur">--</div><div class="ax-val-digit" id="vd-sp-next">--</div></div></div><span class="ax-pct">%</span></div>
+      <div class="axis-row"><div class="ax-icon">◈</div><div class="ax-name-wrap"><span class="ax-name-en">Precision</span><span class="ax-name-zh">執行精度</span></div><div class="ax-bar-wrap"><div class="ax-bar" id="bar-et" style="width:0%"></div></div><div class="ax-val-wrap"><div class="ax-val-inner" id="roll-et"><div class="ax-val-digit" id="vd-et-cur">--</div><div class="ax-val-digit" id="vd-et-next">--</div></div></div><span class="ax-pct">%</span></div>
+    </div>
+    <div id="radar-block"><div class="rb-head">◆ &nbsp;BIO-ENERGY MATRIX · 5-AXIS RESONANCE</div><canvas id="radarChart"></canvas></div>
+    <div id="wave-block"><div class="wb-head">◆ &nbsp;BIO-EFFICIENCY WAVEFORM · 60s WINDOW</div><canvas id="waveCanvas"></canvas></div>
+    <!-- CAPTURE PEAK button -->
+    <button id="capture-peak-btn" title="5-second delayed snapshot">
+      <div class="cpb-ring">
+        <svg viewBox="0 0 54 54" xmlns="http://www.w3.org/2000/svg">
+          <circle class="ring-bg"   cx="27" cy="27" r="26"/>
+          <circle class="ring-prog" id="btn-prog-ring" cx="27" cy="27" r="26"/>
+        </svg>
+        <span class="cpb-icon" id="cpb-icon-el">◎</span>
+      </div>
+      <span class="cpb-label" id="cpb-label-el">[ CAPTURE PEAK ]</span>
+    </button>
+  </div>
+  <div id="bottombar">
+    <div id="bb-top">
+      <div class="bb-item"><div class="bb-dot" id="bd-cam"></div>CAMERA</div>
+      <div class="bb-item"><div class="bb-dot" id="bd-pose"></div>RESONANCE ENGINE</div>
+      <div class="bb-item"><div class="bb-dot" id="bd-det"></div>BIO-SIGNAL</div>
+      <div class="bb-item"><div class="bb-dot" id="bd-stab"></div>COHERENCE</div>
+      <div style="margin-left:auto;display:flex;gap:14px;">
+        <div class="bb-item">UPPER BODY <b>ONLY · LM 0-24</b></div>
+        <div class="bb-item">AUTO-ZOOM <b>80%</b></div>
+        <div class="bb-item">TENSEGRITY <b>1.5px · 0.5a</b></div>
+        <div class="bb-item">🔒 FIELD-ONLY</div>
+      </div>
+    </div>
+    <div id="status-log"><div class="log-line" id="log-el">[CALIBRATING TENSEGRITY...]</div></div>
+  </div>
+</div>
+<!-- Countdown + shutter overlays (outside #app) -->
+<div id="countdown-overlay">
+  <svg id="countdown-ring-svg" viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg">
+    <circle id="cnt-ring" cx="150" cy="150" r="135" stroke-dasharray="848.2" stroke-dashoffset="0"/>
+  </svg>
+  <div id="countdown-digit">5</div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+'use strict';
+
+// ═══════════════════════════════════════════════════════════════
+//  SPEC: STRICT UPPER-BODY CONNECTIONS  (no POSE_CONNECTIONS)
+//  Head: (0,1),(0,4),(1,2),(2,3),(4,5),(5,6)
+//  Shoulder+torso: (11,12),(11,23),(12,24),(23,24)
+//  Arms: (11,13),(13,15),(12,14),(14,16)
+//  RULE: no index > 24, no (23,25), no (24,26)
+// ═══════════════════════════════════════════════════════════════
+const UB_CONN = [
+  [0,1],[0,4],[1,2],[2,3],[4,5],[5,6],
+  [11,12],[11,23],[12,24],[23,24],
+  [11,13],[13,15],
+  [12,14],[14,16]
+];
+const UB_NODES = [0,1,2,3,4,5,6,11,12,13,14,15,16,23,24];
+const BG = '#000814';
+
+// ═══════════════════════════════════════════════════════════════
+//  CANVAS
+// ═══════════════════════════════════════════════════════════════
+const videoEl    = document.getElementById('videoEl');
+const poseCanvas = document.getElementById('poseCanvas');
+const poseCtx    = poseCanvas.getContext('2d');
+const demoCanvas = document.getElementById('demoCanvas');
+const demoCtx    = demoCanvas.getContext('2d');
+
+function resizeAll() {
+  const r = poseCanvas.parentElement.getBoundingClientRect();
+  const w = Math.round(r.width), h = Math.round(r.height);
+  poseCanvas.width = demoCanvas.width = w;
+  poseCanvas.height = demoCanvas.height = h;
+}
+resizeAll();
+window.addEventListener('resize', resizeAll);
+
+// ═══════════════════════════════════════════════════════════════
+//  AUTO-ZOOM  — bounding box → uniform scale, centred, 80% fill
+// ═══════════════════════════════════════════════════════════════
+
+// lmGet(i) must return {x,y} in 0-1 coords, or null
+function computeBBox(W, H, lmGet) {
+  let minX=1e9,maxX=-1e9,minY=1e9,maxY=-1e9,found=false;
+  for (const i of UB_NODES) {
+    const p = lmGet(i); if (!p) continue;
+    const px=p.x*W, py=p.y*H;
+    if(px<minX)minX=px; if(px>maxX)maxX=px;
+    if(py<minY)minY=py; if(py>maxY)maxY=py;
+    found=true;
+  }
+  if (!found) return null;
+  return {minX,maxX,minY,maxY,w:maxX-minX,h:maxY-minY};
+}
+
+function bboxTransform(bb, W, H, fill) {
+  fill = fill||0.80;
+  if (bb.w<1||bb.h<1) return {scale:1,tx:0,ty:0};
+  const scale = Math.min((W*fill)/bb.w, (H*fill)/bb.h);
+  const cx=(bb.minX+bb.maxX)/2, cy=(bb.minY+bb.maxY)/2;
+  return {scale, tx:W/2-cx*scale, ty:H/2-cy*scale};
+}
+
+function mapPt(p, W, H, tf) {
+  return {x: p.x*W*tf.scale+tf.tx, y: p.y*H*tf.scale+tf.ty};
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  TENSEGRITY DRAW — 3-pass glow + spec: 1.5px rgba(255,191,0,0.5)
+// ═══════════════════════════════════════════════════════════════
+
+function drawTensegrity(c2d, W, H, lmGet, col) {
+  const bb = computeBBox(W, H, lmGet);
+  if (!bb) return null;
+  const tf = bboxTransform(bb, W, H, 0.80);
+  const pt = i => { const p=lmGet(i); return p?mapPt(p,W,H,tf):null; };
+
+  // Pass 1 — outer bloom
+  c2d.save();
+  c2d.strokeStyle='rgba(255,191,0,0.06)'; c2d.lineWidth=12; c2d.lineCap='round';
+  c2d.shadowColor=col; c2d.shadowBlur=32;
+  for (const [a,b] of UB_CONN) { const pa=pt(a),pb=pt(b); if(!pa||!pb)continue; c2d.beginPath();c2d.moveTo(pa.x,pa.y);c2d.lineTo(pb.x,pb.y);c2d.stroke(); }
+  c2d.restore();
+
+  // Pass 2 — mid halo
+  c2d.save();
+  c2d.strokeStyle='rgba(255,191,0,0.20)'; c2d.lineWidth=2.5; c2d.lineCap='round';
+  c2d.shadowColor=col; c2d.shadowBlur=14;
+  for (const [a,b] of UB_CONN) { const pa=pt(a),pb=pt(b); if(!pa||!pb)continue; c2d.beginPath();c2d.moveTo(pa.x,pa.y);c2d.lineTo(pb.x,pb.y);c2d.stroke(); }
+  c2d.restore();
+
+  // Pass 3 — SPEC: lineWidth 1.2, rgba(255,191,0,0.5), shadowBlur 20
+  c2d.save();
+  c2d.strokeStyle='rgba(255,191,0,0.5)'; c2d.lineWidth=1.2; c2d.lineCap='round';
+  c2d.shadowColor=col; c2d.shadowBlur=20;
+  for (const [a,b] of UB_CONN) { const pa=pt(a),pb=pt(b); if(!pa||!pb)continue; c2d.beginPath();c2d.moveTo(pa.x,pa.y);c2d.lineTo(pb.x,pb.y);c2d.stroke(); }
+  c2d.restore();
+
+  // SPEC joints — shadowBlur 20
+  for (const i of UB_NODES) {
+    const p=lmGet(i); if(!p) continue;
+    const m=mapPt(p,W,H,tf);
+    c2d.save();c2d.beginPath();c2d.arc(m.x,m.y,10,0,Math.PI*2);
+    c2d.fillStyle='rgba(255,191,0,0.07)';c2d.shadowColor=col;c2d.shadowBlur=28;c2d.fill();c2d.restore();
+    c2d.save();c2d.beginPath();c2d.arc(m.x,m.y,3.8,0,Math.PI*2);
+    c2d.strokeStyle='rgba(255,191,0,0.42)';c2d.lineWidth=1;c2d.shadowColor=col;c2d.shadowBlur=20;c2d.stroke();c2d.restore();
+    c2d.save();c2d.beginPath();c2d.arc(m.x,m.y,2.2,0,Math.PI*2);
+    c2d.fillStyle=col;c2d.shadowColor=col;c2d.shadowBlur=20;c2d.fill();c2d.restore();
+  }
+  return tf;
+}
+
+function drawBG(c2d, W, H) {
+  c2d.fillStyle=BG; c2d.fillRect(0,0,W,H);
+  c2d.fillStyle='rgba(255,191,0,0.012)';
+  for(let x=0;x<W;x+=44)for(let y=0;y<H;y+=44)c2d.fillRect(x,y,1,1);
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  SCORE COLOUR
+// ═══════════════════════════════════════════════════════════════
+function scoreColor(s){return s>=90?'#FFBF00':s>=70?'#FF8800':'#FF3333';}
+
+// ═══════════════════════════════════════════════════════════════
+//  1. LOW-PASS FILTER — per-landmark position smoothing
+//     Prevents pixel jitter under low light from spiking scores.
+//     Uses a per-index EMA buffer with α=0.25 (heavier than bio EMA).
+// ═══════════════════════════════════════════════════════════════
+const LPF_ALPHA = 0.25;          // lower = smoother, less lag tradeoff
+const lpfBuf = {};               // { [idx]: {x,y,z,visibility} }
+
+function lpfLandmarks(rawLm) {
+  const out = [];
+  for (let i = 0; i < rawLm.length; i++) {
+    const r = rawLm[i];
+    if (!r) { out.push(null); continue; }
+    if (!lpfBuf[i]) {
+      lpfBuf[i] = { x:r.x, y:r.y, z:r.z||0, visibility:r.visibility||0 };
+    } else {
+      lpfBuf[i].x          += LPF_ALPHA * (r.x - lpfBuf[i].x);
+      lpfBuf[i].y          += LPF_ALPHA * (r.y - lpfBuf[i].y);
+      lpfBuf[i].z          += LPF_ALPHA * ((r.z||0) - lpfBuf[i].z);
+      lpfBuf[i].visibility += LPF_ALPHA * ((r.visibility||0) - lpfBuf[i].visibility);
+    }
+    out.push({ ...lpfBuf[i] });
+  }
+  return out;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  2. AUTO-ZERO CALIBRATION (3-second baseline window)
+//     Collects raw angle measurements for 3s after first detection,
+//     stores their mean as personal zero — scores relative to that.
+// ═══════════════════════════════════════════════════════════════
+const CALIB_FRAMES = 90;  // ~3s at 30fps
+const calibBuf = { st:[], hf:[], tl:[], sp:[] };
+let   calibDone = false;
+let   calibBase = { st:0, hf:0, tl:0, sp:0 };
+let   calibFrameCount = 0;
+
+// Progress bar element (injected into HUD)
+function getCalibBar() { return document.getElementById('calib-bar-fill'); }
+
+function runCalibration(stR, hfR, tlR, spR) {
+  if (calibDone) return;
+
+  if (stR) {
+    calibBuf.st.push(stR.ang);
+    if (!calibBuf.stPx)  calibBuf.stPx  = [];
+    calibBuf.stPx.push(stR.dyPx || 0);
+  }
+  if (hfR) {
+    if (!calibBuf.hfDev) calibBuf.hfDev = [];
+    calibBuf.hfDev.push(hfR.rel || 0);
+    calibBuf.hf.push(hfR.rel || 0);
+  }
+  if (tlR) calibBuf.tl.push(tlR.ang);
+  if (spR) calibBuf.sp.push(spR.dz !== undefined ? spR.dz : 0);
+
+  calibFrameCount++;
+
+  const pct = Math.min(calibFrameCount / CALIB_FRAMES * 100, 100);
+  const bar = getCalibBar();
+  if (bar) bar.style.width = pct + '%';
+
+  if (calibFrameCount >= CALIB_FRAMES) {
+    const mean = arr => (arr && arr.length) ? arr.reduce((a,b)=>a+b,0)/arr.length : 0;
+
+    // ── 基準線鎖定：記錄用戶自然站姿的傾斜量作為 zero ──
+    calibBase.st    = mean(calibBuf.st);
+    calibBase.stPx  = mean(calibBuf.stPx);   // 像素基準（水平基準線鎖定）
+    calibBase.hf    = mean(calibBuf.hf);
+    calibBase.hfDev = mean(calibBuf.hfDev);  // HF 偏離基準
+    calibBase.tl    = mean(calibBuf.tl);
+    calibBase.sp    = mean(calibBuf.sp);
+
+    calibDone = true;
+
+    // 校準完成：隱藏進度條
+    const ov = document.getElementById('calib-overlay');
+    if (ov) { ov.style.opacity='0'; setTimeout(()=>ov.remove(), 600); }
+
+    // 若偵測到明顯傾斜（> 5px），提示用戶
+    const tiltPx = calibBase.stPx || 0;
+    if (tiltPx > 5) {
+      addLogMsg(`[BASELINE LOCKED · TILT OFFSET ${tiltPx.toFixed(1)}px ZEROED]`);
+    } else {
+      addLogMsg('[AUTO-ZERO COMPLETE · PERSONAL BASELINE SET]');
+    }
+    console.log('[BMA AutoZero]', calibBase);
+  }
+}
+
+// Show calibration countdown overlay on canvas panel
+function showCalibOverlay() {
+  const existing = document.getElementById('calib-overlay');
+  if (existing) return;
+  const ov = document.createElement('div');
+  ov.id = 'calib-overlay';
+  ov.style.cssText = `
+    position:absolute;bottom:16px;left:50%;transform:translateX(-50%);
+    background:rgba(0,8,20,0.88);border:1px solid rgba(255,191,0,0.3);
+    padding:8px 18px;font-family:'Share Tech Mono',monospace;
+    font-size:8px;letter-spacing:.18em;color:rgba(255,191,0,0.6);
+    white-space:nowrap;z-index:50;pointer-events:none;
+    transition:opacity .6s;
+  `;
+  ov.innerHTML = `
+    <div style="margin-bottom:5px;">⊕ &nbsp;AUTO-ZERO 個人校準中 · 請保持自然站姿</div>
+    <div style="height:2px;background:rgba(255,191,0,0.1);border-radius:1px;overflow:hidden;">
+      <div id="calib-bar-fill" style="height:100%;width:0%;background:#FFBF00;
+        transition:width .2s ease;border-radius:1px;
+        box-shadow:0 0 6px rgba(255,191,0,0.6);"></div>
+    </div>
+  `;
+  document.getElementById('panel-left').appendChild(ov);
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  ALGORITHMS v3 — Value Mapping 優化版
+//  ST : 保底分數 + 記憶座標 + 寬容邊界（可見度 0.15）
+//  HF : 鼻子中軸偵測，5% 起扣
+//  TL : 頭頸垂直線，自動歸零
+//  SP : 靜態閾值下調，坐著呼吸即可顯示 60%+
+//  ET : 精度，靜止抖動量
+//  EMA: α=0.1 全軸平滑
+// ═══════════════════════════════════════════════════════════════
+
+// ── Auto-zero offset helper ──
+function relAngle(raw, baseKey) {
+  if (!calibDone) return raw;
+  return Math.abs(raw - calibBase[baseKey]);
+}
+
+// ── ST 記憶座標：最後一次有效肩膀座標快取 ──────────────────────
+// 當肩膀暫時出鏡，用舊座標繼續計算，而非直接回傳 null
+const stGhost = { ls: null, rs: null, age: 0 };
+const ST_GHOST_MAX_AGE = 45;
+
+// ── ST：Balance — 絕對水平角度，不做 auto-zero ──────────────────
+// 根本修正：Balance 量的是「兩肩是否水平」的絕對偏差
+// 不應該用個人基準歸零——高低肩的人本來就該扣分
+// 評分：0-3°=100，3-10°線性降至60，10°+=急降至0
+function calcST(lm) {
+  const H = poseCanvas.height || 480;
+
+  let ls = lm[11], rs = lm[12];
+  const lsVis = (ls?.visibility || 0);
+  const rsVis = (rs?.visibility || 0);
+  const lsOk  = ls && lsVis >= 0.15;
+  const rsOk  = rs && rsVis >= 0.15;
+
+  if (lsOk && rsOk) {
+    stGhost.ls  = { x: ls.x, y: ls.y, z: ls.z||0, visibility: lsVis };
+    stGhost.rs  = { x: rs.x, y: rs.y, z: rs.z||0, visibility: rsVis };
+    stGhost.age = 0;
+  } else if (stGhost.ls && stGhost.rs && stGhost.age < ST_GHOST_MAX_AGE) {
+    stGhost.age++;
+    ls = stGhost.ls;
+    rs = stGhost.rs;
+  } else {
+    return null;
+  }
+
+  // 兩肩連線與水平線的夾角（絕對值，不做個人歸零）
+  const ang = Math.abs(Math.atan2(ls.y - rs.y, ls.x - rs.x) * 180 / Math.PI);
+  const dyPx = Math.abs(ls.y - rs.y) * H;
+
+  // 絕對評分：3° 起扣，10° 降至 60，超過 18° 趨近 0
+  let score;
+  if      (ang <= 3)  score = 100;
+  else if (ang <= 10) score = 100 - (ang - 3) / 7 * 40;
+  else                score = Math.max(0, 60 - (ang - 10) / 8 * 60);
+
+  // Ghost 衰減
+  if (stGhost.age > 0) {
+    const decay = stGhost.age / ST_GHOST_MAX_AGE;
+    score = score + (60 - score) * decay * 0.6;
+  }
+
+  return { score, ang, rel: ang, ls, rs, dyPx };
+}
+
+// ── HF：Processing — 絕對偏離，不做 auto-zero ──────────────────
+// 同樣邏輯：頸部前傾是絕對偏差，不應個人化歸零
+// 鼻子偏離中軸 3% 起扣，耳朵角度 10° 起扣
+function calcHF(lm) {
+  const nose = lm[0], ls = lm[11], rs = lm[12];
+  if (!nose||!ls||!rs) return null;
+  if ((nose.visibility||0)<0.25||(ls.visibility||0)<0.2||(rs.visibility||0)<0.2) return null;
+
+  const midX      = (ls.x + rs.x) / 2;
+  const shoulderW = Math.abs(ls.x - rs.x);
+  if (shoulderW < 0.01) return null;
+
+  // 鼻子水平偏離（絕對值，相對肩寬比例）
+  const lateralRatio  = Math.abs(nose.x - midX) / shoulderW;
+  // 鼻子前傾（Y 軸，相對肩寬比例）
+  const shoulderMidY  = (ls.y + rs.y) / 2;
+  const forwardRatio  = Math.max(0, shoulderMidY - nose.y) / shoulderW;
+  // 合併偏移（不做 auto-zero）
+  const totalDev = lateralRatio * 0.5 + forwardRatio * 0.5;
+  const pct      = totalDev * 100;
+
+  // 絕對評分：3% 起扣，15% 降至 60，30%+ 趨近 0
+  let score;
+  if      (pct <= 3)  score = 100;
+  else if (pct <= 15) score = 100 - (pct - 3) / 12 * 40;
+  else                score = Math.max(0, 60 - (pct - 15) / 15 * 60);
+
+  // 耳朵輔助：10° 起扣（絕對角度）
+  let earRef = (lm[7]?.visibility||0)>0.25 ? lm[7] : (lm[8]?.visibility||0)>0.25 ? lm[8] : null;
+  if (earRef) {
+    const shoRef = earRef === lm[7] ? ls : rs;
+    const v   = { x: earRef.x - shoRef.x, y: earRef.y - shoRef.y };
+    const len = Math.sqrt(v.x**2 + v.y**2);
+    if (len > 0.01) {
+      const earAng = Math.acos(Math.max(-1, Math.min(1, -v.y/len))) * 180 / Math.PI;
+      // 絕對角度計分，不做 relAngle()
+      const es = earAng<=10 ? 100
+               : earAng<=20 ? 100-(earAng-10)/10*40
+               : Math.max(0, 60-(earAng-20)/15*60);
+      score = score * 0.6 + es * 0.4;
+    }
+  }
+  return { score, rel: totalDev, nose, ls, rs, ear: earRef, sho: earRef===lm[7]?ls:rs };
+}
+
+// ── TL：Stability — 3° 起扣 + 3 秒滑動平均防亂跳 ───────────────
+// 滑動視窗：收集最近 90 幀（≈3s @30fps）的 raw angle，取平均後計分
+const TL_BUF_MAX = 90;           // 3 秒視窗
+const tlBuf      = [];            // 滾動角度緩衝
+
+function calcTL(lm) {
+  const n=lm[0], ls=lm[11], rs=lm[12];
+  if (!n||!ls||!rs||(n.visibility||0)<0.25||(ls.visibility||0)<0.2||(rs.visibility||0)<0.2) return null;
+
+  const mid = { x:(ls.x+rs.x)/2, y:(ls.y+rs.y)/2 };
+  const v   = { x:n.x-mid.x, y:n.y-mid.y };
+  const l   = Math.sqrt(v.x**2+v.y**2);
+  if (l<0.01) return null;
+
+  const rawThisFrame = Math.acos(Math.max(-1,Math.min(1,-v.y/l)))*180/Math.PI;
+
+  // 推入滑動視窗
+  tlBuf.push(rawThisFrame);
+  if (tlBuf.length > TL_BUF_MAX) tlBuf.shift();
+
+  // 取視窗平均（平滑後的角度）
+  const raw = tlBuf.reduce((a,b)=>a+b,0) / tlBuf.length;
+  const ang = relAngle(raw, 'tl');
+
+  // 收緊：3° 起扣（原 2°），12° 降至 60（原 8°），20°+ 趨近 0
+  let score;
+  if      (ang <= 3)  score = 100;
+  else if (ang <= 12) score = 100 - (ang - 3) / 9 * 40;
+  else                score = Math.max(0, 60 - (ang - 12) / 8 * 60);
+
+  return { score, ang: raw, rel: ang, nose:n, midSho:mid };
+}
+
+// ── SP：Buffering — 靜態閾值下調，坐著呼吸即顯示 60%+ ──────────
+// 關鍵改動：
+//   IDEAL_LOW  降至 0.0003（更容易觸發加分）
+//   IDEAL_HIGH 降至 0.002 （坐著微呼吸就在理想區）
+//   MAX_SD     降至 0.008 （過度晃動閾值也更寬容）
+//   基礎分     維持 70，理想呼吸最高 100
+function calcSP(lm) {
+  const ls=lm[11], rs=lm[12];
+  if (!ls||!rs||(ls.visibility||0)<0.3||(rs.visibility||0)<0.3) return null;
+
+  const dz = Math.abs((ls.z||0)-(rs.z||0));
+
+  // 使用最近 8 幀肘部浮動 SD（如不足用全部）
+  const N        = Math.min(etBuf.lx.length, 8);
+  const recentSD = N >= 4
+    ? (calcSD(etBuf.lx.slice(-N)) + calcSD(etBuf.ly.slice(-N))) / 2
+    : 0;
+
+  // 下調閾值：讓靜態坐姿的微呼吸也能進入理想區間
+  const IDEAL_LOW  = 0.0003;  // 遠低於之前的 0.001
+  const IDEAL_HIGH = 0.002;   // 坐著呼吸約在此範圍
+  const MAX_SD     = 0.008;   // 寬容上限
+
+  let vitalityBonus;
+  if (recentSD < IDEAL_LOW) {
+    vitalityBonus = (recentSD / IDEAL_LOW) * 30;
+  } else if (recentSD <= IDEAL_HIGH) {
+    vitalityBonus = 30;  // 理想：基礎 70 + 30 = 100
+  } else {
+    vitalityBonus = Math.max(0, 30 - (recentSD - IDEAL_HIGH) / (MAX_SD - IDEAL_HIGH) * 30);
+  }
+
+  // Z 軸旋轉扣分（基準後相對值）
+  const baseDz     = calibDone ? (calibBase.sp || 0) : 0;
+  const relDz      = Math.max(0, dz - baseDz);
+  const rotPenalty = Math.min(30, relDz * 500);
+
+  const score = Math.max(0, Math.min(100, 70 + vitalityBonus - rotPenalty));
+  return { score, dz, recentSD };
+}
+
+// ── ET：Precision ────────────────────────────────────────────────
+const ET_BUF = 60;
+const etBuf  = { lx:[], ly:[], rx:[], ry:[] };
+function pushET(lm) {
+  const le=lm[13], re=lm[14]; if (!le||!re) return;
+  ['lx','ly','rx','ry'].forEach(k=>{ if(etBuf[k].length>=ET_BUF) etBuf[k].shift(); });
+  etBuf.lx.push(le.x); etBuf.ly.push(le.y);
+  etBuf.rx.push(re.x); etBuf.ry.push(re.y);
+}
+function calcSD(a) {
+  if (a.length<4) return 0;
+  const m = a.reduce((x,y)=>x+y,0)/a.length;
+  return Math.sqrt(a.reduce((x,y)=>x+Math.pow(y-m,2),0)/a.length);
+}
+function calcET() {
+  const s=(calcSD(etBuf.lx)+calcSD(etBuf.ly)+calcSD(etBuf.rx)+calcSD(etBuf.ry))/4;
+  return { score: Math.max(0, Math.min(100, 100-(s/0.04)*100)) };
+}
+
+// ── EMA：α=0.1 全軸統一 ─────────────────────────────────────────
+const ALPHA  = 0.1;
+const smooth = { st:70, hf:70, tl:70, sp:70, et:70, bio:70 };
+function ema(p, n, a) { return p + (a||ALPHA)*(n-p); }
+
+// Helper to add message to log
+function addLogMsg(msg) {
+  const el = document.getElementById('log-el');
+  if (!el) return;
+  el.style.animation='none'; void el.offsetWidth;
+  el.textContent=msg;
+  el.style.animation='logScroll 6s linear infinite';
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  ANNOTATIONS  (arc overlays, mapped through zoom)
+// ═══════════════════════════════════════════════════════════════
+function drawAnnotations(c2d,W,H,tf,stR,hfR,tlR){
+  if(!tf)return;
+  const mp=p=>mapPt(p,W,H,tf);
+  if(stR){
+    const pL=mp(stR.ls),pR=mp(stR.rs),c=scoreColor(smooth.st),ang=Math.atan2(pL.y-pR.y,pL.x-pR.x);
+    c2d.save();c2d.strokeStyle=c+'30';c2d.lineWidth=.7;c2d.setLineDash([3,5]);c2d.beginPath();c2d.moveTo(pR.x-18,pR.y);c2d.lineTo(pL.x+18,pR.y);c2d.stroke();c2d.setLineDash([]);c2d.restore();
+    c2d.save();c2d.strokeStyle=c+'60';c2d.lineWidth=1;c2d.shadowColor=c;c2d.shadowBlur=5;c2d.beginPath();c2d.arc(pR.x,pR.y,18,0,ang);c2d.stroke();c2d.restore();
+  }
+  if(hfR){
+    const eP=mp(hfR.ear),sP=mp(hfR.sho),c=scoreColor(smooth.hf),nr=Math.atan2(eP.y-sP.y,eP.x-sP.x),vt=-Math.PI/2;
+    c2d.save();c2d.strokeStyle=c+'22';c2d.lineWidth=.7;c2d.setLineDash([3,6]);c2d.beginPath();c2d.moveTo(sP.x,sP.y);c2d.lineTo(sP.x,sP.y-65);c2d.stroke();c2d.setLineDash([]);c2d.restore();
+    c2d.save();c2d.strokeStyle=c+'60';c2d.lineWidth=1;c2d.shadowColor=c;c2d.shadowBlur=5;c2d.beginPath();c2d.arc(sP.x,sP.y,24,vt,nr,nr<vt);c2d.stroke();c2d.restore();
+  }
+  if(tlR){
+    const nP=mp(tlR.nose),mP=mp(tlR.midSho),c=scoreColor(smooth.tl);
+    c2d.save();c2d.strokeStyle=c+'30';c2d.lineWidth=.8;c2d.setLineDash([2,5]);c2d.shadowColor=c;c2d.shadowBlur=4;c2d.beginPath();c2d.moveTo(nP.x,nP.y);c2d.lineTo(mP.x,mP.y);c2d.stroke();c2d.setLineDash([]);c2d.restore();
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  JOINT LABELS  (DOM overlay)
+// ═══════════════════════════════════════════════════════════════
+let jlSync=0;
+function updateJL(lm,detected,tf){
+  if(!detected||!tf){['jl-ls','jl-rs'].forEach(id=>document.getElementById(id).style.display='none');jlSync=0;return;}
+  jlSync=Math.min(jlSync+1,30);const syn=jlSync>=25;
+  const r=poseCanvas.getBoundingClientRect(),pc=poseCanvas.parentElement.getBoundingClientRect();
+  const W=poseCanvas.width,H=poseCanvas.height,sx=r.width/W,sy=r.height/H;
+  const toScr=p=>{const m=mapPt(p,W,H,tf);return{x:m.x*sx+r.left-pc.left,y:m.y*sy+r.top-pc.top};};
+  const ls=lm[11],rs=lm[12];
+  if(ls&&(ls.visibility||0)>0.4){const p=toScr(ls),el=document.getElementById('jl-ls');el.style.display='block';el.style.left=(p.x+8)+'px';el.style.top=(p.y-20)+'px';el.className=syn?'jl syn':'jl cal';el.textContent=syn?'[BMA SYNCED]':'[BMA BALANCE CAL...]';}
+  if(rs&&(rs.visibility||0)>0.4){const p=toScr(rs),el=document.getElementById('jl-rs');el.style.display='block';el.style.left=(p.x-130)+'px';el.style.top=(p.y-20)+'px';el.className=syn?'jl syn':'jl cal';el.textContent=syn?'[BMA SYNCED]':'[BMA PROCESSING CAL...]';}
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  DEMO MODE  — parametric upper-body animation (LM 0-24 only)
+// ═══════════════════════════════════════════════════════════════
+let demoActive=false,demoRaf=null,demoT=0;
+const DB={st:94,hf:91,tl:96,sp:88,et:90,bio:91.8};
+const DA={st:2.5,hf:3,tl:1.8,sp:4,et:3.5,bio:2};
+const DF={st:.41,hf:.37,sp:.29,tl:.53,et:.61,bio:.23};
+function demoVal(k,t){return DB[k]+DA[k]*Math.sin(2*Math.PI*DF[k]*t)+DA[k]*.3*Math.sin(2*Math.PI*DF[k]*3.7*t+1.2);}
+
+function makeDemoLM(t){
+  const br=0.013*Math.sin(2*Math.PI*0.22*t),br2=0.004*Math.sin(2*Math.PI*0.44*t+0.3);
+  const sw=0.005*Math.sin(2*Math.PI*0.07*t),sw2=0.002*Math.sin(2*Math.PI*0.19*t+1.1);
+  const hn=0.008*Math.sin(2*Math.PI*0.31*t+0.7),ht=0.004*Math.sin(2*Math.PI*0.17*t+2.1);
+  const scL=0.006*Math.sin(2*Math.PI*0.13*t),scR=0.006*Math.sin(2*Math.PI*0.13*t+1.57);
+  return {
+    0:{x:.500+sw+sw2,y:.17+br*.4+hn},  1:{x:.465+sw,y:.19+br*.3+ht},
+    2:{x:.445+sw,y:.21+br*.25},         3:{x:.430+sw,y:.23+br*.2},
+    4:{x:.535+sw,y:.19+br*.3-ht},       5:{x:.555+sw,y:.21+br*.25},
+    6:{x:.570+sw,y:.23+br*.2},
+    11:{x:.37+sw,y:.43+br+br2+scL},    12:{x:.63+sw,y:.43+br+br2+scR},
+    13:{x:.30+sw*.8,y:.61+br*.7},       14:{x:.70+sw*.8,y:.61+br*.7},
+    15:{x:.26+sw*.6,y:.77+br*.5},       16:{x:.74+sw*.6,y:.77+br*.5},
+    23:{x:.43+sw*.3,y:.71+br*.2},       24:{x:.57+sw*.3,y:.71+br*.2}
+  };
+}
+
+function demoDraw(){
+  if(!demoActive)return;
+  demoT+=1/60;
+  const s={};['st','hf','tl','sp','et','bio'].forEach(k=>{smooth[k]=ema(smooth[k],demoVal(k,demoT),0.08);s[k]=smooth[k];});
+  const W=demoCanvas.width,H=demoCanvas.height,col=scoreColor(smooth.bio);
+  drawBG(demoCtx,W,H);
+  const lm=makeDemoLM(demoT),get=i=>lm[i]||null;
+  const tf=drawTensegrity(demoCtx,W,H,get,col);
+  if(tf){
+    const r=demoCanvas.getBoundingClientRect(),pc=demoCanvas.parentElement.getBoundingClientRect();
+    const sx=r.width/W,sy=r.height/H;
+    const toScr=p=>{const m=mapPt(p,W,H,tf);return{x:m.x*sx+r.left-pc.left,y:m.y*sy+r.top-pc.top};};
+    if(lm[11]){const p=toScr(lm[11]),el=document.getElementById('jl-dl');el.style.display='block';el.style.left=(p.x+8)+'px';el.style.top=(p.y-20)+'px';}
+    if(lm[12]){const p=toScr(lm[12]),el=document.getElementById('jl-dr');el.style.display='block';el.style.left=(p.x-120)+'px';el.style.top=(p.y-20)+'px';}
+  }
+  updatePanels(s);updateRadar(s);pushWave(smooth.bio);drawWave();
+  ['st','hf','tl'].forEach(k=>{const el=document.getElementById('hv-'+k);if(el){el.textContent=Math.round(smooth[k])+'%';el.style.color=scoreColor(smooth[k]);}});
+  const be=document.getElementById('hv-bio');if(be){be.textContent=Math.round(smooth.bio)+'%';be.style.color=scoreColor(smooth.bio);}
+  demoRaf=requestAnimationFrame(demoDraw);
+}
+
+function enterDemo(){
+  if(demoActive)return;demoActive=true;
+  poseCanvas.style.display='none';demoCanvas.style.display='block';
+  ['jl-ls','jl-rs'].forEach(id=>document.getElementById(id).style.display='none');
+  document.getElementById('no-detect').className='hidden';
+  document.getElementById('demo-badge').classList.add('show');
+  document.getElementById('tb-dot').className='demo';
+  document.getElementById('bd-det').className='bb-dot demo-on';
+  document.getElementById('bd-stab').className='bb-dot demo-on';
+  demoRaf=requestAnimationFrame(demoDraw);
+}
+function exitDemo(){
+  if(!demoActive)return;demoActive=false;cancelAnimationFrame(demoRaf);
+  demoCanvas.style.display='none';poseCanvas.style.display='block';
+  ['jl-dl','jl-dr'].forEach(id=>document.getElementById(id).style.display='none');
+  document.getElementById('demo-badge').classList.remove('show');
+  document.getElementById('tb-dot').className='live';
+}
+document.getElementById('logo-btn').addEventListener('click',()=>demoActive?exitDemo():enterDemo());
+
+// ═══════════════════════════════════════════════════════════════
+//  STATUS LOG
+// ═══════════════════════════════════════════════════════════════
+const LOGS=['[CALIBRATING TENSEGRITY...]','[OPTIMIZING NEURAL PATHWAY...]','[SYNCHRONIZING BMA CORE...]','[MAPPING COHERENCE FIELD...]','[BALANCING SOMATIC VECTORS...]','[ALIGNING ENERGY MERIDIANS...]','[PROCESSING BIO-FEEDBACK LOOP...]','[STABILIZING RESONANCE MATRIX...]','[INTEGRATING PROPRIOCEPTIVE DATA...]','[COMPUTING EXECUTIVE PRECISION...]'];
+let logIdx=0;const logEl=document.getElementById('log-el');
+function cycleLog(){logIdx=(logIdx+1)%LOGS.length;logEl.style.animation='none';void logEl.offsetWidth;logEl.textContent=LOGS[logIdx];logEl.style.animation='logScroll 6s linear infinite';}
+setInterval(cycleLog,5800);
+
+// ═══════════════════════════════════════════════════════════════
+//  ROLLING DIGIT
+// ═══════════════════════════════════════════════════════════════
+const rollPrev={tsi:-999,st:-999,hf:-999,tl:-999,sp:-999,et:-999};
+function setRoll(id,val){
+  const v=Math.round(val);if(v===rollPrev[id])return;rollPrev[id]=v;
+  const inn=document.getElementById(id==='tsi'?'tsi-roll':'roll-'+id);
+  const nxt=document.getElementById(id==='tsi'?'tsi-next':'vd-'+id+'-next');
+  const cur=document.getElementById(id==='tsi'?'tsi-cur':'vd-'+id+'-cur');
+  nxt.textContent=v;inn.style.transition='transform .32s cubic-bezier(.25,.8,.25,1)';inn.style.transform='translateY(-50%)';
+  setTimeout(()=>{cur.textContent=v;inn.style.transition='none';inn.style.transform='translateY(0)';},340);
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  RADAR CHART
+// ═══════════════════════════════════════════════════════════════
+let radarChart;
+function initRadar(){
+  const cx=document.getElementById('radarChart').getContext('2d');
+  radarChart=new Chart(cx,{type:'radar',data:{labels:['Balance','Processing','Stability','Buffering','Precision'],datasets:[{label:'BMA',data:[50,50,50,50,50],backgroundColor:'rgba(255,191,0,0.07)',borderColor:'rgba(255,191,0,0.65)',borderWidth:1.2,pointBackgroundColor:'#FFBF00',pointBorderColor:'transparent',pointRadius:3,pointHoverRadius:4}]},options:{responsive:false,animation:false,scales:{r:{min:0,max:100,backgroundColor:'transparent',angleLines:{color:'rgba(255,191,0,0.07)',lineWidth:.8},grid:{color:'rgba(255,191,0,0.06)',lineWidth:.8},pointLabels:{color:'rgba(255,191,0,0.5)',font:{family:'Share Tech Mono',size:8}},ticks:{display:false,stepSize:25,backdropColor:'transparent'}}},plugins:{legend:{display:false},tooltip:{enabled:false}}}});
+}
+function updateRadar(s){
+  if(!radarChart)return;
+  radarChart.data.datasets[0].data=[s.st,s.hf,s.tl,s.sp,s.et];
+  // Jewel-tone fill: deeper amber saturation, inner glow layering
+  const c=s.bio>=90?'rgba(255,191,0,.75)':s.bio>=70?'rgba(255,136,0,.75)':'rgba(255,51,51,.75)';
+  const f=s.bio>=90?'rgba(255,191,0,.18)':s.bio>=70?'rgba(255,136,0,.16)':'rgba(255,51,51,.15)';
+  radarChart.data.datasets[0].borderColor=c;
+  radarChart.data.datasets[0].backgroundColor=f;
+  radarChart.data.datasets[0].pointBackgroundColor=c.replace('.75','1');
+  radarChart.data.datasets[0].pointBorderColor=c.replace('.75','.4');
+  radarChart.data.datasets[0].pointBorderWidth=1;
+  radarChart.data.datasets[0].pointRadius=4;
+  radarChart.update('none');
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  WAVEFORM
+// ═══════════════════════════════════════════════════════════════
+const WLEN=180,waveData=new Array(WLEN).fill(0);let waveIdx=0;
+function pushWave(v){waveData[waveIdx%WLEN]=v;waveIdx++;}
+function drawWave(){
+  const c=document.getElementById('waveCanvas'),cx=c.getContext('2d'),dpr=window.devicePixelRatio||1;
+  const W=c.offsetWidth*dpr,H=c.offsetHeight*dpr;if(c.width!==W||c.height!==H){c.width=W;c.height=H;}cx.clearRect(0,0,W,H);
+  const data=[];for(let i=0;i<WLEN;i++)data.push(waveData[(waveIdx+i)%WLEN]);if(data.filter(v=>v>0).length<4)return;
+  const pts=data.map((v,i)=>({x:i/(WLEN-1)*W,y:H-(v/100*H*.82)-H*.06}));
+  const curves=[];for(let i=0;i<pts.length-1;i++){const p0=pts[Math.max(i-1,0)],p1=pts[i],p2=pts[i+1],p3=pts[Math.min(i+2,pts.length-1)];curves.push({cp1x:p1.x+(p2.x-p0.x)/6,cp1y:p1.y+(p2.y-p0.y)/6,cp2x:p2.x-(p3.x-p1.x)/6,cp2y:p2.y-(p3.y-p1.y)/6,x:p2.x,y:p2.y});}
+  const lv=data[data.length-1],col=lv>=90?'rgba(255,191,0,.75)':lv>=70?'rgba(255,136,0,.75)':'rgba(255,51,51,.75)';
+  const gr=cx.createLinearGradient(0,0,0,H);gr.addColorStop(0,lv>=90?'rgba(255,191,0,.09)':lv>=70?'rgba(255,136,0,.07)':'rgba(255,51,51,.07)');gr.addColorStop(1,'transparent');
+  cx.beginPath();cx.moveTo(pts[0].x,H);cx.lineTo(pts[0].x,pts[0].y);curves.forEach(cv=>cx.bezierCurveTo(cv.cp1x,cv.cp1y,cv.cp2x,cv.cp2y,cv.x,cv.y));cx.lineTo(pts[pts.length-1].x,H);cx.closePath();cx.fillStyle=gr;cx.fill();
+  cx.beginPath();cx.moveTo(pts[0].x,pts[0].y);curves.forEach(cv=>cx.bezierCurveTo(cv.cp1x,cv.cp1y,cv.cp2x,cv.cp2y,cv.x,cv.y));cx.strokeStyle=col;cx.lineWidth=.88*dpr;cx.shadowColor=col;cx.shadowBlur=4*dpr;cx.stroke();cx.shadowBlur=0;
+  const lp=pts[pts.length-1];cx.beginPath();cx.arc(lp.x,lp.y,2*dpr,0,Math.PI*2);cx.fillStyle=col;cx.shadowColor=col;cx.shadowBlur=8*dpr;cx.fill();cx.shadowBlur=0;
+  [[90,'rgba(255,191,0,.13)'],[70,'rgba(255,136,0,.13)']].forEach(([v,c])=>{const y=H-(v/100*H*.82)-H*.06;cx.beginPath();cx.moveTo(0,y);cx.lineTo(W,y);cx.strokeStyle=c;cx.lineWidth=.6*dpr;cx.setLineDash([3,6]);cx.stroke();cx.setLineDash([]);});
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  UPDATE PANELS
+// ═══════════════════════════════════════════════════════════════
+let lastBioInt=-1;
+function updatePanels(s){
+  const col=scoreColor(s.bio),bi=Math.round(s.bio);
+  const bigEl=document.getElementById('big-score');
+  if(bi!==lastBioInt){lastBioInt=bi;bigEl.classList.remove('score-pop');void bigEl.offsetWidth;bigEl.classList.add('score-pop');}
+  bigEl.textContent=bi;bigEl.className='score-pop'+(s.bio<90?s.bio<70?' s-red':' s-orange':'');
+  document.getElementById('score-bar').style.width=s.bio+'%';document.getElementById('score-bar').style.background=col;
+  setRoll('tsi',s.bio);const tc=document.getElementById('tsi-cur');if(tc){tc.style.color=col;tc.style.textShadow='0 0 14px '+col+'CC';}
+  const bh=document.getElementById('hv-bio');if(bh){bh.textContent=bi+'%';bh.style.color=col;}
+  document.getElementById('hl-bio').style.borderColor=col+'35';
+  [{k:'st',v:s.st,hid:'hv-st',hl:'hl-st'},{k:'hf',v:s.hf,hid:'hv-hf',hl:'hl-hf'},{k:'tl',v:s.tl,hid:'hv-tl',hl:'hl-tl'},{k:'sp',v:s.sp,hid:null},{k:'et',v:s.et,hid:null}].forEach(({k,v,hid,hl})=>{
+    const c=scoreColor(v);document.getElementById('bar-'+k).style.width=v+'%';document.getElementById('bar-'+k).style.background=c;setRoll(k,v);
+    const ce=document.getElementById('vd-'+k+'-cur');if(ce)ce.style.color=c;
+    if(hid){const he=document.getElementById(hid);if(he){he.textContent=Math.round(v)+'%';he.style.color=c;}}
+    if(hl){const hle=document.getElementById(hl);if(hle)hle.style.borderColor=c+'30';}
+  });
+  document.getElementById('bd-stab').className=s.bio>=70?'bb-dot on':'bb-dot';
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  ET STRONGER EMA — dedicated smoother for Precision axis
+//  α=0.08 prevents low-light pixel jitter; boosted to 0.04 in lock-in window
+// ═══════════════════════════════════════════════════════════════
+let etSmoothed   = 50;
+const ET_EMA_ALPHA      = 0.08;
+const ET_EMA_ALPHA_LOCK = 0.04;  // extra-tight during last 2 seconds
+
+// ═══════════════════════════════════════════════════════════════
+//  WEB AUDIO — synthesised beep & shutter click (no external files)
+// ═══════════════════════════════════════════════════════════════
+let _actx = null;
+function getACtx() {
+  if (!_actx) _actx = new (window.AudioContext || window.webkitAudioContext)();
+  return _actx;
+}
+
+function playBeep(freq, dur, vol, type) {
+  try {
+    const ac = getACtx();
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.connect(gain); gain.connect(ac.destination);
+    osc.type = type || 'sine';
+    osc.frequency.setValueAtTime(freq, ac.currentTime);
+    gain.gain.setValueAtTime(vol || 0.12, ac.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+    osc.start(ac.currentTime);
+    osc.stop(ac.currentTime + dur + 0.01);
+  } catch(e) {}
+}
+
+function playShutterClick() {
+  try {
+    const ac  = getACtx();
+    const buf = ac.createBuffer(1, ac.sampleRate * 0.15, ac.sampleRate);
+    const d   = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) {
+      // White-noise envelope: sharp attack, exponential decay
+      d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 4) * 0.35;
+    }
+    const src  = ac.createBufferSource();
+    const lpf  = ac.createBiquadFilter();
+    const gain = ac.createGain();
+    lpf.type = 'lowpass'; lpf.frequency.value = 2200;
+    src.buffer = buf;
+    src.connect(lpf); lpf.connect(gain); gain.connect(ac.destination);
+    gain.gain.setValueAtTime(1, ac.currentTime);
+    src.start();
+  } catch(e) {}
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  CAPTURE PEAK ENGINE
+// ═══════════════════════════════════════════════════════════════
+let captureCountdown = 0;
+let captureTimer     = null;
+let captureActive    = false;
+let captureLockIn    = false;   // true when t ≤ 2 (stronger EMA)
+
+const BTN_PROG_CIRCUMFERENCE = 2 * Math.PI * 26;  // SVG r=26
+const CNT_CIRCUMFERENCE      = 2 * Math.PI * 135; // large ring r=135
+
+function setBtnRing(fraction) {
+  const ring = document.getElementById('btn-prog-ring');
+  if (!ring) return;
+  const offset = BTN_PROG_CIRCUMFERENCE * (1 - fraction);
+  ring.style.strokeDashoffset = offset;
+  ring.style.stroke = fraction > 0.4
+    ? 'var(--gold)'
+    : fraction > 0.15
+      ? 'var(--orange)'
+      : 'var(--red)';
+}
+
+function setCntRing(fraction) {
+  const ring = document.getElementById('cnt-ring');
+  if (!ring) return;
+  ring.style.strokeDashoffset = CNT_CIRCUMFERENCE * (1 - fraction);
+  ring.style.stroke = fraction > 0.5
+    ? 'rgba(255,191,0,.28)'
+    : fraction > 0.2
+      ? 'rgba(255,136,0,.35)'
+      : 'rgba(255,51,51,.42)';
+}
+
+function startCapture() {
+  if (captureActive) return;
+  // Unlock AudioContext on user gesture
+  try { getACtx().resume(); } catch(e) {}
+
+  captureActive    = true;
+  captureLockIn    = false;
+  captureCountdown = 5;
+
+  const btn     = document.getElementById('capture-peak-btn');
+  const overlay = document.getElementById('countdown-overlay');
+  const digit   = document.getElementById('countdown-digit');
+  const icon    = document.getElementById('cpb-icon-el');
+  const lbl     = document.getElementById('cpb-label-el');
+
+  btn.classList.add('counting');
+  overlay.classList.add('active');
+  setBtnRing(1);
+  setCntRing(1);
+
+  function tick() {
+    const n = captureCountdown;
+
+    // ── Update large digit ──
+    digit.textContent = n;
+    digit.classList.remove('pop', 'lock');
+    void digit.offsetWidth;
+    digit.classList.add('pop');
+    if (n <= 2) digit.classList.add('lock');
+
+    // ── Update button ring (filled from 5 → 0) ──
+    setBtnRing(n / 5);
+    // ── Button icon shows countdown number ──
+    icon.textContent = n > 0 ? n : '✓';
+    lbl.textContent  = n > 0 ? `[ ${n}s CAPTURING... ]` : '[ CAPTURING ]';
+
+    // ── Large overlay ring ──
+    setCntRing(n / 5);
+
+    // ── Beep ──
+    if (n > 0) {
+      const isLast = n <= 2;
+      playBeep(isLast ? 1200 : 880, isLast ? 0.08 : 0.06, isLast ? 0.15 : 0.1);
+    }
+
+    // ── Activate lock-in at t=2 ──
+    if (n === 2) captureLockIn = true;
+
+    if (n === 0) {
+      // Done
+      overlay.classList.remove('active');
+      btn.classList.remove('counting');
+      captureActive = false;
+      captureLockIn = false;
+      icon.textContent = '◎';
+      lbl.textContent  = '[ CAPTURE PEAK ]';
+      setBtnRing(0);
+      fireShutter();
+      return;
+    }
+
+    captureCountdown--;
+    captureTimer = setTimeout(tick, 1000);
+  }
+
+  tick();
+}
+
+function fireShutter() {
+  playShutterClick();
+
+  // 閃光效果
+  const flash = document.getElementById('shutter-flash');
+  flash.classList.remove('fire');
+  void flash.offsetWidth;
+  flash.classList.add('fire');
+  setTimeout(() => flash.classList.remove('fire'), 500);
+
+  // 短暫延遲讓閃光渲染後開始截圖
+  setTimeout(compositeAndDownload, 150);
+}
+
+async function compositeAndDownload() {
+  const score = smooth.bio.toFixed(1);
+  const fn    = `BMA_Report_${score}%`;
+
+  showProcessingOverlay(score);
+
+  // 強制更新雷達圖，等兩幀確保重繪完成
+  if (typeof radarChart !== 'undefined' && radarChart) {
+    try { radarChart.update(); } catch(e) {}
+  }
+  await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
+
+  try {
+    const DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+    // ── Step 1：找出左側骨架 canvas ──────────────────────────────
+    const poseC = document.getElementById('poseCanvas');
+    const demoC = document.getElementById('demoCanvas');
+    // 用目前顯示中的那個
+    const skelC = (demoC && window.getComputedStyle(demoC).display !== 'none') ? demoC : poseC;
+
+    const skelW = skelC ? skelC.width  : 800;
+    const skelH = skelC ? skelC.height : 600;
+
+    // ── Step 2：右側面板尺寸（固定 420px 寬，同螢幕高度）──────────
+    const rightW = Math.round(420 * DPR);
+    const totalW = skelW + rightW;
+    const totalH = skelH;
+
+    // ── Step 3：建立輸出 canvas ───────────────────────────────────
+    const out  = document.createElement('canvas');
+    out.width  = totalW;
+    out.height = totalH;
+    const cx   = out.getContext('2d');
+
+    // 全黑背景
+    cx.fillStyle = '#000814';
+    cx.fillRect(0, 0, totalW, totalH);
+
+    // ── Step 4：貼入骨架畫面 ─────────────────────────────────────
+    if (skelC && skelC.width && skelC.height) {
+      cx.fillStyle = '#000000';
+      cx.fillRect(0, 0, skelW, skelH);
+      try { cx.drawImage(skelC, 0, 0, skelW, skelH); } catch(e) {}
+    }
+
+    // 右側分隔線
+    cx.strokeStyle = 'rgba(255,191,0,0.18)';
+    cx.lineWidth   = 1;
+    cx.beginPath(); cx.moveTo(skelW, 0); cx.lineTo(skelW, totalH); cx.stroke();
+
+    // ── Step 5：手動繪製右側資料面板 ─────────────────────────────
+    const rx = skelW; // 右側起點 X
+    drawRightPanel(cx, rx, 0, rightW, totalH, DPR, score);
+
+    // ── Step 6：疊加雷達圖 canvas ─────────────────────────────────
+    const radarEl = document.getElementById('radarChart');
+    if (radarEl && radarEl.width && radarEl.height) {
+      const radarDom = radarEl.getBoundingClientRect();
+      const rightDom = document.getElementById('panel-right').getBoundingClientRect();
+      // 計算雷達圖在右側面板中的相對位置
+      const radarRelY = radarDom.top - rightDom.top;
+      const radarRelX = radarDom.left - rightDom.left;
+      const rdx = rx + Math.round(radarRelX * DPR);
+      const rdy = Math.round(radarRelY * DPR);
+      cx.fillStyle = '#00091e';
+      cx.fillRect(rdx, rdy, Math.round(radarDom.width * DPR), Math.round(radarDom.height * DPR));
+      try { cx.drawImage(radarEl, rdx, rdy, Math.round(radarDom.width * DPR), Math.round(radarDom.height * DPR)); } catch(e) {}
+    }
+
+    // 波形圖
+    const waveEl = document.getElementById('waveCanvas');
+    if (waveEl && waveEl.width && waveEl.height) {
+      const waveDom = waveEl.getBoundingClientRect();
+      const rightDom = document.getElementById('panel-right').getBoundingClientRect();
+      const wrelY = waveDom.top - rightDom.top;
+      const wrelX = waveDom.left - rightDom.left;
+      const wdx = rx + Math.round(wrelX * DPR);
+      const wdy = Math.round(wrelY * DPR);
+      cx.fillStyle = '#00091e';
+      cx.fillRect(wdx, wdy, Math.round(waveDom.width * DPR), Math.round(waveDom.height * DPR));
+      try { cx.drawImage(waveEl, wdx, wdy, Math.round(waveDom.width * DPR), Math.round(waveDom.height * DPR)); } catch(e) {}
+    }
+
+    // ── Step 7：浮水印 + 金框 ────────────────────────────────────
+    const ts = new Date().toLocaleString('zh-TW');
+    const fs = Math.max(11, Math.round(totalH * 0.013));
+    cx.font         = `${fs}px "Share Tech Mono", monospace`;
+    cx.fillStyle    = 'rgba(255,191,0,0.45)';
+    cx.textBaseline = 'bottom';
+    cx.fillText(`BMA PEAK REPORT  ·  ${ts}  ·  BIO-EFFICIENCY ${score}%`,
+      fs, totalH - Math.round(fs * 0.3));
+
+    cx.strokeStyle = 'rgba(255,191,0,0.22)';
+    cx.lineWidth   = 2;
+    cx.strokeRect(2, 2, totalW - 4, totalH - 4);
+
+    updatePreviewOverlay(out.toDataURL('image/png'), fn, score);
+
+  } catch(err) {
+    console.error('[BMA Snapshot]', err);
+    updatePreviewOverlay(null, fn, score, err.message);
+  }
+}
+
+// ── 手動繪製右側資料面板到 canvas ────────────────────────────────
+function drawRightPanel(cx, rx, ry, W, H, DPR, bioScore) {
+  const s = smooth;
+  const G = '#FFBF00', O = '#FF8800', R = '#FF3333';
+  const sc = v => v >= 90 ? G : v >= 70 ? O : R;
+
+  // 背景
+  cx.fillStyle = '#00091e';
+  cx.fillRect(rx, ry, W, H);
+
+  const px  = n => Math.round(n * DPR); // pixel helper
+  const x0  = rx + px(18);              // 左邊距
+  const fw  = W - px(36);               // 可用寬度
+
+  let y = ry + px(14);
+
+  // ── 大分數區 ─────────────────────────────────────────────────
+  const bioVal = Math.round(s.bio);
+  cx.font      = `700 ${px(62)}px Rajdhani, sans-serif`;
+  cx.fillStyle = sc(s.bio);
+  cx.textBaseline = 'top';
+  cx.fillText(bioVal + '%', x0, y);
+
+  // 眉標
+  cx.font      = `${px(7)}px "Share Tech Mono", monospace`;
+  cx.fillStyle = 'rgba(255,191,0,0.4)';
+  cx.textBaseline = 'bottom';
+  cx.fillText('BIO-EFFICIENCY INDEX · LIVE CALIBRATION', x0, y - px(3));
+
+  // 總分進度條
+  y += px(68);
+  cx.fillStyle = 'rgba(255,191,0,0.08)';
+  cx.fillRect(x0, y, fw, px(2));
+  cx.fillStyle = sc(s.bio);
+  cx.fillRect(x0, y, Math.round(fw * s.bio / 100), px(2));
+  y += px(14);
+
+  // 分隔線
+  cx.strokeStyle = 'rgba(255,191,0,0.11)'; cx.lineWidth = 1;
+  cx.beginPath(); cx.moveTo(rx, y); cx.lineTo(rx + W, y); cx.stroke();
+  y += px(8);
+
+  // ── 五軸指標 ─────────────────────────────────────────────────
+  const axes = [
+    { en: 'Balance',    zh: '平衡能量', val: s.st },
+    { en: 'Processing', zh: '運算續航', val: s.hf },
+    { en: 'Stability',  zh: '穩定基石', val: s.tl },
+    { en: 'Buffering',  zh: '緩衝容積', val: s.sp },
+    { en: 'Precision',  zh: '執行精度', val: s.et },
+  ];
+
+  const BAR_W  = px(60);
+  const BAR_X  = rx + W - px(18) - BAR_W - px(58);
+  const VAL_X  = rx + W - px(18) - px(52);
+
+  for (const { en, zh, val } of axes) {
+    const c = sc(val);
+
+    // Icon
+    cx.font = `${px(9)}px "Share Tech Mono", monospace`;
+    cx.fillStyle = 'rgba(255,191,0,0.4)';
+    cx.textBaseline = 'middle';
+    cx.fillText('◈', x0, y + px(11));
+
+    // 英文名
+    cx.font = `${px(9)}px "Share Tech Mono", monospace`;
+    cx.fillStyle = G;
+    cx.textBaseline = 'top';
+    cx.fillText(en, x0 + px(18), y);
+
+    // 中文名
+    cx.font = `700 ${px(9)}px sans-serif`;
+    cx.fillStyle = '#FFD700';
+    cx.fillText(zh, x0 + px(18), y + px(11));
+
+    // 進度條底
+    cx.fillStyle = 'rgba(255,191,0,0.07)';
+    cx.fillRect(BAR_X, y + px(9), BAR_W, px(2));
+    // 進度條填充
+    cx.fillStyle = c;
+    cx.fillRect(BAR_X, y + px(9), Math.round(BAR_W * val / 100), px(2));
+
+    // 數值
+    cx.font      = `700 ${px(20)}px Rajdhani, sans-serif`;
+    cx.fillStyle = c;
+    cx.textBaseline = 'top';
+    cx.textAlign = 'right';
+    cx.fillText(Math.round(val), VAL_X, y + px(2));
+    cx.textAlign = 'left';
+
+    // % 符號
+    cx.font      = `600 ${px(10)}px Rajdhani, sans-serif`;
+    cx.fillStyle = 'rgba(255,191,0,0.5)';
+    cx.fillText('%', VAL_X + px(2), y + px(4));
+
+    y += px(22);
+
+    // 行分隔
+    cx.strokeStyle = 'rgba(255,191,0,0.05)'; cx.lineWidth = 1;
+    cx.beginPath(); cx.moveTo(rx, y - px(1)); cx.lineTo(rx + W, y - px(1)); cx.stroke();
+  }
+
+  // 雷達圖標題
+  y += px(2);
+  cx.font      = `${px(7)}px "Share Tech Mono", monospace`;
+  cx.fillStyle = 'rgba(255,191,0,0.4)';
+  cx.textBaseline = 'top';
+  cx.fillText('◆  BIO-ENERGY MATRIX · 5-AXIS RESONANCE', x0, y);
+}
+
+// ── 立刻顯示「處理中」浮層 ───────────────────────────────────────
+function showProcessingOverlay(score) {
+  const old = document.getElementById('inpage-preview');
+  if (old) old.remove();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'inpage-preview';
+  overlay.style.cssText = `
+    position:fixed;inset:0;background:rgba(0,8,20,.97);z-index:19999;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:16px;font-family:'Share Tech Mono',monospace;color:#FFBF00;
+  `;
+  overlay.innerHTML = `
+    <div style="font-size:10px;letter-spacing:.2em;color:rgba(255,191,0,.4);">
+      BMA · PROCESSING SNAPSHOT...
+    </div>
+    <div style="font-family:'Rajdhani',sans-serif;font-size:32px;font-weight:700;
+      text-shadow:0 0 20px rgba(255,191,0,.7);">${score}%</div>
+    <div id="preview-content" style="font-size:9px;letter-spacing:.15em;
+      color:rgba(255,191,0,.35);">合成圖片中，請稍候...</div>
+  `;
+  document.body.appendChild(overlay);
+}
+
+// ── 圖片就緒後更新浮層內容 ──────────────────────────────────────
+function updatePreviewOverlay(dataUrl, filename, score, errMsg) {
+  const overlay = document.getElementById('inpage-preview');
+  if (!overlay) return;
+
+  const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const hint = isMobile ? '📱 長按圖片 → 儲存至相簿' : '💾 右鍵圖片 → 另存新檔';
+
+  if (!dataUrl) {
+    overlay.innerHTML = `
+      <div style="font-size:10px;letter-spacing:.15em;color:#FF3333;">截圖失敗：${errMsg||'未知錯誤'}</div>
+      <button onclick="document.getElementById('inpage-preview').remove()"
+        style="font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.18em;
+        color:rgba(255,191,0,.5);background:transparent;
+        border:1px solid rgba(255,191,0,.2);padding:10px 24px;cursor:pointer;">
+        [ 關閉 ]
+      </button>`;
+    return;
+  }
+
+  overlay.style.justifyContent = 'flex-start';
+  overlay.style.padding = '16px';
+  overlay.style.overflowY = 'auto';
+
+  overlay.innerHTML = `
+    <div style="font-size:10px;letter-spacing:.2em;color:rgba(255,191,0,.4);
+      border:1px solid rgba(255,191,0,.15);padding:6px 16px;flex-shrink:0;">
+      BMA · PEAK STATE CAPTURED
+    </div>
+    <div style="font-family:'Rajdhani',sans-serif;font-size:28px;font-weight:700;
+      text-shadow:0 0 16px rgba(255,191,0,.7);flex-shrink:0;">
+      BIO-EFFICIENCY ${score}%
+    </div>
+    <div style="font-size:10px;letter-spacing:.12em;color:rgba(255,191,0,.45);
+      text-align:center;background:rgba(255,191,0,.05);
+      border:1px solid rgba(255,191,0,.14);padding:10px 16px;
+      max-width:400px;line-height:1.9;flex-shrink:0;">
+      ${hint}
+    </div>
+    <a href="${dataUrl}" download="${filename}.png"
+      style="font-family:'Share Tech Mono',monospace;font-size:10px;
+      letter-spacing:.16em;color:#000814;background:#FFBF00;
+      padding:11px 28px;text-decoration:none;
+      box-shadow:0 0 18px rgba(255,191,0,.5);flex-shrink:0;">
+      ⬇ &nbsp;儲存圖片
+    </a>
+    <img src="${dataUrl}"
+      style="max-width:min(100%,860px);border:1px solid rgba(255,191,0,.22);
+      box-shadow:0 0 20px rgba(255,191,0,.08);" alt="${filename}">
+    <button onclick="document.getElementById('inpage-preview').remove()"
+      style="font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.2em;
+      color:rgba(255,191,0,.35);background:transparent;
+      border:1px solid rgba(255,191,0,.15);padding:10px 28px;
+      cursor:pointer;flex-shrink:0;margin-bottom:10px;">
+      [ 關閉 ]
+    </button>
+  `;
+
+  logMsg(`[SUCCESS: PEAK STATE ARCHIVED AT LL-${score}]`);
+}
+
+// ── 輸出策略：file:// 直接頁內顯示，http:// 嘗試新分頁 ─────────
+function openImagePreview(dataUrl, filename, score) {
+  const isMobile  = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const isFileUrl = location.protocol === 'file:';
+  const hint      = isMobile
+    ? '📱 長按圖片 → 儲存至相簿'
+    : '💾 右鍵圖片 → 另存新檔（或按 Ctrl+S）';
+
+  // file:// 或手機 → 直接頁內浮層（最可靠）
+  if (isFileUrl || isMobile) {
+    showInPagePreview(dataUrl, filename, score, hint);
+    logMsg(`[SUCCESS: LL-${score} · 請長按或右鍵圖片儲存]`);
+    return;
+  }
+
+  // http/https → 嘗試新分頁，失敗則 fallback 頁內
+  const html = `<!DOCTYPE html>
+<html lang="zh-TW"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>${filename}</title>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box;}
+    body{background:#000814;color:#FFBF00;font-family:monospace;
+      display:flex;flex-direction:column;align-items:center;
+      min-height:100vh;padding:20px;gap:14px;}
+    .hint{font-size:12px;letter-spacing:.12em;color:rgba(255,191,0,.5);
+      border:1px solid rgba(255,191,0,.15);padding:10px 18px;
+      background:rgba(255,191,0,.05);text-align:center;line-height:1.8;}
+    img{max-width:100%;border:1px solid rgba(255,191,0,.2);}
+  </style>
+</head><body>
+  <div style="font-size:11px;letter-spacing:.2em;color:rgba(255,191,0,.4);">BMA PEAK REPORT · BIO-EFFICIENCY ${score}%</div>
+  <div class="hint">${hint}</div>
+  <img src="${dataUrl}" alt="${filename}">
+</body></html>`;
+
+  let win = null;
+  try { win = window.open('', '_blank'); } catch(e) {}
+
+  if (win && !win.closed) {
+    try { win.document.write(html); win.document.close(); } catch(e) { win = null; }
+  }
+
+  if (!win || win.closed) {
+    showInPagePreview(dataUrl, filename, score, hint);
+  }
+  logMsg(`[SUCCESS: PEAK STATE ARCHIVED AT LL-${score}]`);
+}
+
+// ── 頁內預覽浮層（file:// 主要路徑 + iOS Safari fallback）────────
+function showInPagePreview(dataUrl, filename, score, hint) {
+  const old = document.getElementById('inpage-preview');
+  if (old) old.remove();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'inpage-preview';
+  overlay.style.cssText = `
+    position:fixed;inset:0;background:rgba(0,8,20,.97);z-index:19999;
+    display:flex;flex-direction:column;align-items:center;
+    padding:20px 16px 30px;gap:12px;overflow-y:auto;
+    font-family:'Share Tech Mono',monospace;color:#FFBF00;
+  `;
+
+  // 嘗試建立下載連結（http:// 下有效，file:// 下可能被擋但試試看）
+  const dlBtn = `<a href="${dataUrl}" download="${filename}"
+    style="font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.18em;
+    color:#000814;background:#FFBF00;border:none;padding:10px 24px;
+    cursor:pointer;text-decoration:none;display:inline-block;
+    box-shadow:0 0 16px rgba(255,191,0,.5);">
+    ⬇ 下載圖片
+  </a>`;
+
+  overlay.innerHTML = `
+    <div style="font-size:10px;letter-spacing:.2em;color:rgba(255,191,0,.45);
+      border:1px solid rgba(255,191,0,.15);padding:6px 16px;">
+      BMA · PEAK STATE CAPTURED
+    </div>
+    <div style="font-family:'Rajdhani',sans-serif;font-size:28px;font-weight:700;
+      letter-spacing:.1em;text-shadow:0 0 16px rgba(255,191,0,.7);">
+      ${score}%
+    </div>
+    <div style="font-size:10.5px;letter-spacing:.12em;color:rgba(255,191,0,.5);
+      text-align:center;background:rgba(255,191,0,.05);
+      border:1px solid rgba(255,191,0,.14);padding:10px 16px;
+      max-width:360px;line-height:1.9;">
+      ${hint}<br>
+      <span style="font-size:9px;color:rgba(255,191,0,.3);">或點下方「下載圖片」按鈕</span>
+    </div>
+    ${dlBtn}
+    <img id="preview-img" src="${dataUrl}"
+      style="max-width:min(100%,900px);border:1px solid rgba(255,191,0,.22);
+      box-shadow:0 0 24px rgba(255,191,0,.1);" alt="${filename}">
+    <button onclick="document.getElementById('inpage-preview').remove()"
+      style="font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.2em;
+      color:rgba(255,191,0,.4);background:transparent;
+      border:1px solid rgba(255,191,0,.18);padding:10px 28px;cursor:pointer;
+      margin-top:4px;">
+      [ 關閉 ]
+    </button>
+  `;
+  document.body.appendChild(overlay);
+
+  // 讓圖片也能長按儲存（行動裝置）
+  const img = overlay.querySelector('#preview-img');
+  if (img) {
+    img.addEventListener('contextmenu', e => e.stopPropagation());
+  }
+}
+
+
+function logMsg(msg) {
+  const el = document.getElementById('log-el');
+  if (!el) return;
+  el.style.animation = 'none'; void el.offsetWidth;
+  el.textContent = msg;
+  el.style.animation = 'logScroll 6s linear infinite';
+}
+
+document.getElementById('capture-peak-btn').addEventListener('click', () => {
+  if (!captureActive) startCapture();
+});
+
+// ═══════════════════════════════════════════════════════════════
+//  LIVE CAMERA PIPELINE  (strict: no POSE_CONNECTIONS, index <= 24)
+// ═══════════════════════════════════════════════════════════════
+let frameCount=0;
+let firstDetection=true;
+
+function onResults(results){
+  if(demoActive)return;
+  frameCount++;
+  const det=!!(results.poseLandmarks);
+  document.getElementById('no-detect').className=det?'hidden':'';
+  document.getElementById('bd-det').className=det?'bb-dot on':'bb-dot';
+  const W=poseCanvas.width,H=poseCanvas.height;
+  drawBG(poseCtx,W,H);
+  if(!det){updateJL(null,false,null);return;}
+
+  // ── 1. Low-pass filter: smooth all landmarks before processing ──
+  const rawLm = results.poseLandmarks;
+  const lm    = lpfLandmarks(rawLm);
+
+  // ── 2. Auto-zero: show overlay on first detection, collect baseline ──
+  if(firstDetection){
+    firstDetection=false;
+    showCalibOverlay();
+  }
+
+  // Strict getter: NEVER return index > 24, never return low-visibility
+  const get=i=>{if(i>24)return null;const p=lm[i];if(!p||(p.visibility||0)<0.15)return null;return p;};
+
+  // ── 3. Compute raw angles ──
+  const stR=calcST(lm), hfR=calcHF(lm), tlR=calcTL(lm), spR=calcSP(lm);
+  pushET(lm); const etR=calcET();
+
+  // ── 4. Feed calibration buffer (runs for first 90 frames) ──
+  runCalibration(stR, hfR, tlR, spR);
+
+  // ── 5. EMA smoothing on scores ──
+  // ST：有值時正常 EMA；偵測失效時緩慢向中性 60 漂移（保底）
+  if (stR) {
+    smooth.st = ema(smooth.st, stR.score);
+  } else {
+    // 無有效值：以極慢速度（α=0.02）向 60% 中性漂移，約 2-3 秒
+    smooth.st = ema(smooth.st, 60, 0.02);
+  }
+
+  if (hfR) smooth.hf = ema(smooth.hf, hfR.score);
+  else      smooth.hf = ema(smooth.hf, 60, 0.02);
+
+  if (tlR) smooth.tl = ema(smooth.tl, tlR.score);
+  else      smooth.tl = ema(smooth.tl, 60, 0.02);
+
+  if (spR) smooth.sp = ema(smooth.sp, spR.score);
+  else      smooth.sp = ema(smooth.sp, 70, 0.02);
+
+  // ET：dedicated EMA，lock-in 期間加強
+  const etAlpha = captureLockIn ? ET_EMA_ALPHA_LOCK : ET_EMA_ALPHA;
+  etSmoothed    = ema(etSmoothed, etR.score, etAlpha);
+  smooth.et     = etSmoothed;
+
+  smooth.bio = ema(smooth.bio, (smooth.st+smooth.hf+smooth.tl+smooth.sp+smooth.et)/5, 0.1);
+
+  const col=scoreColor(smooth.bio);
+  const tf=drawTensegrity(poseCtx,W,H,get,col);
+  drawAnnotations(poseCtx,W,H,tf,stR,hfR,tlR);
+  updateJL(lm,true,tf);
+  if(frameCount%2===0){
+    const s={st:smooth.st,hf:smooth.hf,tl:smooth.tl,sp:smooth.sp,et:smooth.et,bio:smooth.bio};
+    updatePanels(s);updateRadar(s);pushWave(smooth.bio);drawWave();
+    // HUD 左側角標更新（五大指標中有 canvas HUD 的三個）
+    [{k:'st',id:'hv-st'},{k:'hf',id:'hv-hf'},{k:'tl',id:'hv-tl'}].forEach(({k,id})=>{
+      const el=document.getElementById(id);
+      if(el){el.textContent=Math.round(smooth[k])+'%';el.style.color=scoreColor(smooth[k]);}
+    });
+    const be=document.getElementById('hv-bio');
+    if(be){be.textContent=Math.round(smooth.bio)+'%';be.style.color=scoreColor(smooth.bio);}
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  BOOT & INIT
+// ═══════════════════════════════════════════════════════════════
+const bootMsg=document.getElementById('boot-msg');
+let poseEngine=null;
+
+// ── Diagnose camera error and show human-readable guidance ───────
+function camErrMsg(e){
+  if(!e) return '未知錯誤';
+  const n=e.name||'';
+  if(n==='NotAllowedError'||n==='PermissionDeniedError')
+    return '相機授權被拒絕';
+  if(n==='NotFoundError'||n==='DevicesNotFoundError')
+    return '未找到相機裝置';
+  if(n==='NotReadableError'||n==='TrackStartError')
+    return '相機已被其他程式佔用';
+  if(n==='OverconstrainedError')
+    return '相機不支援所需解析度';
+  if(typeof location!=='undefined'&&location.protocol==='file:')
+    return '本地檔案模式需改用 http:// 開啟';
+  return e.message||n||'相機無法啟動';
+}
+
+// ── Show permission prompt overlay ──────────────────────────────
+function showCamPrompt(retryFn){
+  const existing=document.getElementById('cam-prompt');
+  if(existing) existing.remove();
+
+  const overlay=document.createElement('div');
+  overlay.id='cam-prompt';
+  overlay.style.cssText=`
+    position:fixed;inset:0;background:rgba(0,8,20,.96);z-index:10001;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+    font-family:'Share Tech Mono',monospace;color:#FFBF00;
+  `;
+  overlay.innerHTML=`
+    <div style="font-family:'Rajdhani',sans-serif;font-size:22px;font-weight:700;letter-spacing:.3em;text-shadow:0 0 20px rgba(255,191,0,.6)">BMA</div>
+    <div style="font-size:9px;letter-spacing:.22em;color:#7A5800">BIO-ENERGETIC CALIBRATION TERMINAL</div>
+    <div style="width:200px;height:1px;background:rgba(255,191,0,.15);margin:4px 0"></div>
+    <div id="cp-icon" style="font-size:36px;opacity:.7">📷</div>
+    <div id="cp-title" style="font-size:13px;letter-spacing:.2em;font-weight:600">相機授權請求</div>
+    <div id="cp-msg" style="font-size:8.5px;letter-spacing:.12em;color:#7A5800;text-align:center;max-width:380px;line-height:1.8">
+      BMA 需要開啟您的相機來進行<br>上半身能量場校準。<br>
+      請在瀏覽器彈出視窗中點擊「允許」。
+    </div>
+    <div id="cp-hint" style="font-size:7.5px;letter-spacing:.1em;color:rgba(255,191,0,.3);text-align:center;max-width:420px;line-height:1.9;padding:0 20px">
+      ⚠ 若使用 file:// 開啟，Chrome 預設封鎖相機。<br>
+      建議：將檔案拖入 VS Code 並點擊 <b style="color:rgba(255,191,0,.6)">Go Live</b>，<br>
+      或執行 <code style="color:#FF8800;background:rgba(255,136,0,.1);padding:1px 6px">python -m http.server 8080</code> 後以 <b style="color:rgba(255,191,0,.6)">http://localhost:8080</b> 開啟。
+    </div>
+    <div style="display:flex;gap:12px;margin-top:6px;">
+      <button id="cp-retry" style="font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.2em;
+        color:#FFBF00;background:transparent;border:1px solid rgba(255,191,0,.45);padding:8px 20px;
+        cursor:pointer;transition:all .25s;" onmouseover="this.style.background='rgba(255,191,0,.1)'" onmouseout="this.style.background='transparent'">
+        [ 重新授權 ]
+      </button>
+      <button id="cp-demo" style="font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.2em;
+        color:#FF8800;background:transparent;border:1px solid rgba(255,136,0,.4);padding:8px 20px;
+        cursor:pointer;transition:all .25s;" onmouseover="this.style.background='rgba(255,136,0,.1)'" onmouseout="this.style.background='transparent'">
+        [ 進入 DEMO 模式 ]
+      </button>
+    </div>
+    <div style="font-size:7px;letter-spacing:.12em;color:rgba(255,191,0,.18);margin-top:4px">
+      DEMO 模式下系統以模擬數據運行，無需相機
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+
+  document.getElementById('cp-retry').addEventListener('click',()=>{
+    overlay.remove();
+    retryFn();
+  });
+  document.getElementById('cp-demo').addEventListener('click',()=>{
+    overlay.remove();
+    document.getElementById('boot').classList.add('hide');
+    setTimeout(()=>{try{document.getElementById('boot').remove();}catch(e){}},900);
+    enterDemo();
+  });
+}
+
+// ── Start camera with full error handling ──────────────────────
+async function startCamera(pose){
+  // Check if mediaDevices API is available at all
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    bootMsg.textContent='⚠ 此瀏覽器不支援相機 API';
+    showCamPrompt(()=>startCamera(pose));
+    return;
+  }
+
+  bootMsg.textContent='⏳ 等待相機授權...';
+
+  try{
+    // Request with fallback constraints
+    let stream;
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({
+        video:{width:{ideal:1280},height:{ideal:720},facingMode:'user'}
+      });
+    }catch(e1){
+      // Retry with minimal constraints
+      stream=await navigator.mediaDevices.getUserMedia({video:true});
+    }
+
+    videoEl.srcObject=stream;
+    await new Promise((res,rej)=>{
+      videoEl.onloadedmetadata=res;
+      videoEl.onerror=rej;
+      setTimeout(rej,8000); // 8s timeout
+    });
+
+    document.getElementById('bd-cam').className='bb-dot on';
+    document.getElementById('bd-pose').className='bb-dot on';
+    bootMsg.textContent='✓ 相機已連接 · 校準引擎啟動中...';
+
+    const camera=new Camera(videoEl,{
+      onFrame:async()=>{ await pose.send({image:videoEl}); },
+      width:1280, height:720,
+    });
+    await camera.start();
+
+    document.getElementById('tb-dot').className='live';
+    setTimeout(()=>{
+      document.getElementById('boot').classList.add('hide');
+      setTimeout(()=>{try{document.getElementById('boot').remove();}catch(e){}},900);
+    },400);
+
+  }catch(e){
+    const msg=camErrMsg(e);
+    bootMsg.textContent='⚠ '+msg;
+    console.error('[BMA Camera]',e.name,e.message);
+
+    // If permission denied → show guidance overlay
+    if(e.name==='NotAllowedError'||e.name==='PermissionDeniedError'||
+       !navigator.mediaDevices||location.protocol==='file:'){
+      showCamPrompt(()=>startCamera(pose));
+    } else {
+      // Other errors → brief delay then demo
+      setTimeout(()=>{
+        document.getElementById('boot').classList.add('hide');
+        setTimeout(()=>{try{document.getElementById('boot').remove();}catch(e){}},900);
+        enterDemo();
+      },2000);
+    }
+  }
+}
+
+async function init(){
+  initRadar();
+  bootMsg.textContent='LOADING RESONANCE MODEL...';
+
+  const pose=new Pose({locateFile:f=>'https://cdn.jsdelivr.net/npm/@mediapipe/pose/'+f});
+  pose.setOptions({
+    modelComplexity:1, smoothLandmarks:true,
+    enableSegmentation:false,
+    minDetectionConfidence:.5, minTrackingConfidence:.5,
+  });
+  pose.onResults(onResults);
+  poseEngine=pose;
+
+  // Small delay so boot screen renders before camera prompt
+  setTimeout(()=>startCamera(pose), 600);
+}
+
+window.addEventListener('load',()=>setTimeout(init,400));
+</script>
+</body>
+</html>

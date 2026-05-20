@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>BMA — Body Mind Algorithm</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+:root{--gold:#D4AF37;--bg:#000;--text:#e8e8e8}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;background:var(--bg);color:var(--text);font-family:'Share Tech Mono',monospace;overflow:hidden}
+#header{position:fixed;top:0;left:0;right:0;z-index:190;height:52px;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.9)}
+.logo{font-family:'Orbitron',sans-serif;font-size:1.4rem;font-weight:900;color:var(--gold)}
+#onboardingOverlay{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,0.97);display:flex;align-items:center;justify-content:center;padding:20px}
+.step{display:none;flex-direction:column;align-items:center;text-align:center}
+.step.show{display:flex}
+.btn{margin-top:30px;padding:18px 60px;background:transparent;border:3px solid var(--gold);color:var(--gold);font-size:1.2rem;cursor:pointer;border-radius:10px;font-weight:bold}
+#camera-area{position:relative;height:100%;background:#000}
+#videoEl{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#overlayCanvas{position:absolute;inset:0;pointer-events:none}
+#statusBar{position:absolute;bottom:30px;left:0;right:0;text-align:center;color:var(--gold);z-index:10;font-size:1.2rem;font-weight:bold}
+</style>
+</head>
+<body>
+
+<div id="onboardingOverlay">
+  <div>
+    <div class="logo" style="margin-bottom:20px">BMA</div>
+    <div style="color:#aaa;margin-bottom:40px">身心流動演算法</div>
+
+    <div class="step show" id="step1">
+      <div style="font-size:4rem">📷</div>
+      <div style="font-size:1.4rem">允許相機</div>
+      <div style="color:#aaa">請點擊「允許」讓系統看到你的臉</div>
+      <button class="btn" onclick="nextStep(2)">下一步 →</button>
+    </div>
+
+    <div class="step" id="step2">
+      <div style="font-size:4rem">🤳</div>
+      <div style="font-size:1.4rem">自然放鬆保持距離</div>
+      <div style="color:#aaa">手臂伸直，讓整張臉清楚出現</div>
+      <button class="btn" onclick="nextStep(3)">下一步 →</button>
+    </div>
+
+    <div class="step" id="step3">
+      <div style="font-size:4rem">⚡</div>
+      <div style="font-size:1.4rem">按照提示動作</div>
+      <div style="color:#aaa">聽到指示時 <strong>用力咬合</strong></div>
+      <button class="btn" onclick="nextStep(4)">我明白了 →</button>
+    </div>
+
+    <div class="step" id="step4">
+      <div style="font-size:5rem;margin-bottom:20px">✅</div>
+      <div style="font-size:1.6rem">準備好了！</div>
+      <button class="btn" id="startBtn" style="background:var(--gold);color:#000">開始掃描</button>
+    </div>
+  </div>
+</div>
+
+<header id="header"><div class="logo">BMA</div></header>
+
+<div id="camera-area">
+  <video id="videoEl" autoplay playsinline muted></video>
+  <canvas id="overlayCanvas"></canvas>
+  <div id="statusBar">等待相機初始化...</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js"></script>
+<script>
+let faceMesh, camera;
+
+function nextStep(n) {
+  document.querySelectorAll('.step').forEach(s => s.classList.remove('show'));
+  document.getElementById('step'+n).classList.add('show');
+}
+
+async function startScan() {
+  document.getElementById('onboardingOverlay').style.display = 'none';
+  document.getElementById('statusBar').textContent = '正在啟動相機...';
+
+  try {
+    faceMesh = new FaceMesh({locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${f}`});
+    faceMesh.setOptions({maxNumFaces:1, refineLandmarks:true});
+    faceMesh.onResults(() => {});
+
+    const video = document.getElementById('videoEl');
+    camera = new Camera(video, {
+      onFrame: async () => await faceMesh.send({image: video}),
+      width: 640, height: 480
+    });
+    await camera.start();
+
+    document.getElementById('statusBar').innerHTML = '掃描開始！<br><strong>請用力咬合！保持住！</strong>';
+
+    let sec = 10;
+    const timer = setInterval(() => {
+      document.getElementById('statusBar').innerHTML = `倒數 ${sec} 秒<br><strong>用力咬合！保持住！</strong>`;
+      sec--;
+      if (sec < 0) {
+        clearInterval(timer);
+        document.getElementById('statusBar').innerHTML = '✅ 掃描完成！';
+      }
+    }, 1000);
+
+  } catch(e) {
+    document.getElementById('statusBar').textContent = '❌ 相機啟動失敗，請重新整理並允許權限';
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('startBtn').addEventListener('click', startScan);
+});
+</script>
+</body>
+</html>
